@@ -1,29 +1,144 @@
 # simpleWebLiveWallpaper
 
-This template should help get you started developing with Vue 3 in Vite.
+一个基于 **Vue 3 + Vite** 的网页动态壁纸，专为 **Steam Wallpaper Engine** 平台设计。支持静态图片、图片幻灯片（本地/在线）、视频三种背景类型，并集成时钟、实时天气、音频可视化等实用功能。
 
-## Recommended IDE Setup
+## 功能特性
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+### 背景类型
 
-## Customize configuration
+- **静态图片**：显示单张图片作为背景
+- **图片幻灯片**：自动轮播多张图片，可设置切换间隔（0.1 ~ 60 分钟）
+  - **壁纸来源**：支持本地文件夹与在线壁纸两种来源
+- **视频背景**：播放本地视频作为壁纸，可调节音量
 
-See [Vite Configuration Reference](https://vitejs.dev/config/).
+### 在线壁纸
 
-## Project Setup
+基于壁纸 API（upx8 免费接口，双数据源自动切换 + 必应兜底，7×24 可用）。
+
+- **壁纸分类**：综合随机、必应壁纸、风景、动漫、游戏、动物、城市、抽象、宇宙、汽车、美女、运动，共 12 类
+- **关键词搜索**：自定义关键词搜索在线壁纸
+- **壁纸尺寸**：720P、768P、900P、1080P、2K、4K 六档分辨率
+- **智能缓存**：刷新后自动恢复上次的在线壁纸，避免每次刷新都获取新图
+- **获取状态提示**：请求中显示"获取中"并禁用操作，失败/超时显示错误提示，不阻塞后续操作
+
+### 切换动画
+
+幻灯片切换支持 8 种动画效果（默认随机）：
+
+淡入淡出、向左滑动、上滑、覆盖、圆形展开、缩放淡出、对焦、随机
+
+### 实用功能
+
+- **时钟显示**：大字体数字时钟，显示时/分/秒、日期、星期
+- **实时天气**：通过高德地图 API 获取当地天气，显示温度、湿度、天气图标（需自行申请 Key）
+- **下雨特效**：实际天气为下雨时，桌面自动渲染雨滴动画
+- **音频可视化**：Wallpaper Engine 音频频谱驱动的条形 / 圆形可视化效果
+- **FPS 显示**：可选的实时帧率监控
+
+## 属性面板配置说明
+
+壁纸在 Wallpaper Engine 属性面板中可配置以下选项：
+
+| 配置项 | 说明 |
+|--------|------|
+| 显示背景 | 是否显示背景层 |
+| 背景类型 | 静态图片 / 图片幻灯片 / 视频 |
+| 壁纸来源 | 幻灯片模式下选择本地或在线壁纸 |
+| 在线壁纸分类 | 在线壁纸的分类（12 类） |
+| 在线壁纸尺寸 | 在线壁纸分辨率（720P ~ 4K） |
+| 搜索关键词 | 分类选择"关键词搜索"时填写，用于搜索指定内容 |
+| 文件夹路径 | 本地幻灯片图片所在文件夹 |
+| 持续时间 | 幻灯片切换间隔（分钟） |
+| 切换动画效果 | 8 种切换动画，默认随机 |
+| 文件路径 | 静态背景图片路径 |
+| 视频路径 | 视频背景文件路径 |
+| 视频音量 | 视频音量（0 ~ 1） |
+| 显示时钟 | 是否显示时钟层 |
+| 显示天气 | 是否显示天气层 |
+| 城市编码 | 高德地图城市 adcode（默认北京 110000） |
+| 天气查询Key | 高德地图 Web 服务 Key |
+| 音频可视化 | 是否启用音频可视化 |
+| 开启条形/圆形可视化 | 可视化样式选择 |
+| 显示FPS | 是否显示帧率 |
+
+## 天气 API 获取方法（高德地图）
+
+本壁纸使用 **高德开放平台** 的 Web 服务 API 获取实时天气，需要自行申请 Key：
+
+1. **注册账号**
+
+   打开 [高德开放平台](https://lbs.amap.com/)，注册并登录账号。
+
+2. **创建应用**
+
+   进入 [控制台 - 应用管理](https://console.amap.com/dev/key/app)，点击「创建新应用」，应用名称随意填写（如"壁纸天气"）。
+
+3. **添加 Key**
+
+   在创建的应用中点击「添加 Key」：
+   - 服务平台：选择 **Web服务**
+   - 提交后即可获得一串 Key（形如 `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`）
+
+4. **配置壁纸**
+
+   在 Wallpaper Engine 壁纸设置中：
+   - 「天气查询Key」填入申请的 Key
+   - 「城市编码」填写所在城市的高德 adcode（默认 `110000` 为北京）
+
+   > 城市编码可参考 [高德行政区划查询](https://lbs.amap.com/api/webservice/download) 或直接在 [高德地图](https://www.amap.com/) 搜索城市后查看 URL 中的 adcode。
+
+5. **验证**
+
+   开启「显示天气」后，壁纸右上角应显示当前城市天气、温度与湿度。
+
+## 技术栈
+
+| 技术 | 用途 | 版本 |
+|------|------|------|
+| Vue 3 | 前端框架（Composition API + `<script setup>`） | ^3.4.29 |
+| Vite | 构建工具 | ^5.3.1 |
+| Pinia | 状态管理 | ^2.1.7 |
+| Vue Router | 路由管理 | ^4.3.3 |
+| Axios | HTTP 请求 | ^1.7.2 |
+| Day.js | 日期时间处理 | ^1.11.11 |
+| Less | CSS 预处理器 | ^4.2.0 |
+| Mitt | 事件总线 | ^3.0.1 |
+
+## 项目结构
+
+```
+simpleWebLiveWallpaper/
+├── public/
+│   ├── project.json         # Wallpaper Engine 项目配置（属性面板、多语言）
+│   └── preview.jpg          # 壁纸预览图
+├── src/
+│   ├── modules/             # 核心功能模块
+│   │   ├── background/      # 背景模块（静态/幻灯片/视频/在线壁纸）
+│   │   ├── clock/           # 时钟模块
+│   │   ├── weather/         # 天气模块 + 下雨动画
+│   │   └── audioVisualizer/ # 音频可视化模块
+│   ├── pinia/               # 全局状态管理
+│   ├── router/              # 路由配置
+│   ├── translate/           # 多语言翻译
+│   ├── utils/               # 工具（事件总线等）
+│   ├── App.vue              # 根组件
+│   └── main.js              # 应用入口
+├── index.html
+├── vite.config.js           # Vite 构建配置
+└── package.json
+```
+
+## 开发与构建
 
 ```sh
+# 安装依赖
 npm install
-```
 
-### Compile and Hot-Reload for Development
-
-```sh
+# 开发模式（热更新）
 npm run dev
-```
 
-### Compile and Minify for Production
-
-```sh
+# 生产构建（输出到 Wallpaper Engine 项目目录）
 npm run build
 ```
+
+构建产物默认输出到 Wallpaper Engine 的项目目录 `simpleweblivewal/`，可在 Steam 创意工坊中打开使用。
