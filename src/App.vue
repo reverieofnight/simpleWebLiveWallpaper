@@ -5,8 +5,9 @@
     <audioVisualizerModule ref="audioVisualizerModuleRef" />
     <weatherModule ref="weatherModuleRef" />
     <div class="control-panel" >
-      <button v-if="backgroundType === 'slide'" class="button" @click="handleClickNext">下一张</button>
+      <button v-if="backgroundType === 'slide'" class="button" :disabled="onlineLoading" @click="handleClickNext">{{ onlineLoading ? '获取中' : '下一张' }}</button>
       <button v-if="showWeather" class="button" @click="handleUpdateWeather">更新天气</button>
+      <span v-if="onlineError" class="online-error">{{ onlineError }}</span>
     </div>
   </div>
 </template>
@@ -27,6 +28,8 @@ const audioVisualizerModuleRef = ref();
 const store = useStore();
 const backgroundType = computed(() => store.bgSet.backgroundType);
 const showWeather = computed(() => store.weatherSet.showWeather);
+const onlineLoading = computed(() => store.bgSet.onlineLoading);
+const onlineError = computed(() => store.bgSet.onlineError);
 let clockBaseWidth = ref(0);
 onMounted(() => {
   console.log('store',store);
@@ -53,9 +56,9 @@ onMounted(() => {
             backgroundModuleRef.value.destroy();
           }
         }
-        //背景类型，文件目录
+        //背景类型，壁纸来源，在线壁纸分类，文件目录
         Object.keys(properties).forEach((key) => {
-          if(['backgroundType','fileDirectory'].includes(key)){
+          if(['backgroundType','wallpaperSource','onlineCategory','onlineResolution','onlineKeyword','fileDirectory'].includes(key)){
             store.bgSet[key] = properties[key].value;
           }
         })
@@ -186,6 +189,14 @@ onMounted(() => {
     store.bgSet.duration = 1 * 1000 * 60;
     //切换效果
     store.bgSet.switchAnimation = 'random';
+    //壁纸来源（在线壁纸）
+    store.bgSet.wallpaperSource = 'online';
+    //在线壁纸分类
+    store.bgSet.onlineCategory = 'random';
+    //在线壁纸尺寸
+    store.bgSet.onlineResolution = '2560x1440';
+    //在线壁纸搜索关键词
+    store.bgSet.onlineKeyword = '';
     //文件目录
     store.bgSet.fileDirectory = 'fileDirectory';
     // 视频音量
@@ -277,6 +288,18 @@ function handleUpdateWeather(){
       &:hover{
         opacity: 1;
       }
+      &:disabled{
+        cursor: not-allowed;
+        opacity: 0.6;
+        pointer-events: none;
+      }
+    }
+    .online-error{
+      display:block;
+      margin:10px;
+      font-size:16px;
+      color:#ff6b6b;
+      text-shadow: 0 0 3px rgba(0,0,0,0.7);
     }
     
   }

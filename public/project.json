@@ -34,7 +34,31 @@
 				"ui_video" : "video",
 				"ui_zoomOutAnimation" : "zoom out",
 				"ui_videoFilePath" : "video Path",
-				"ui_videoVolume" : "video Volume"
+				"ui_videoVolume" : "video Volume",
+				"ui_wallpaperSource" : "wallpaper Source",
+				"ui_local" : "local",
+				"ui_online" : "online",
+				"ui_onlineCategory" : "online Category",
+				"ui_onlineCategory_random" : "random",
+				"ui_onlineCategory_nature" : "nature",
+				"ui_onlineCategory_anime" : "anime",
+				"ui_onlineCategory_game" : "game",
+				"ui_onlineCategory_animal" : "animal",
+				"ui_onlineCategory_city" : "city",
+				"ui_onlineCategory_abstract" : "abstract",
+				"ui_onlineCategory_space" : "space",
+				"ui_onlineCategory_car" : "car",
+				"ui_onlineCategory_girl" : "girl",
+				"ui_onlineCategory_sport" : "sport",
+				"ui_onlineCategory_custom" : "custom search",
+				"ui_onlineKeyword" : "search Keyword",
+				"ui_onlineResolution" : "wallpaper Size",
+				"ui_onlineResolution_720p" : "1280×720",
+				"ui_onlineResolution_768p" : "1366×768",
+				"ui_onlineResolution_900p" : "1600×900",
+				"ui_onlineResolution_1080p" : "1920×1080",
+				"ui_onlineResolution_1440p" : "2560×1440",
+				"ui_onlineResolution_4k" : "3840×2160"
 			},
 			"zh-chs" : 
 			{
@@ -64,7 +88,31 @@
 				"ui_video" : "视频",
 				"ui_zoomOutAnimation" : "缩放淡出",
 				"ui_videoFilePath" : "视频路径",
-				"ui_videoVolume" : "视频音量"
+				"ui_videoVolume" : "视频音量",
+				"ui_wallpaperSource" : "壁纸来源",
+				"ui_local" : "本地",
+				"ui_online" : "在线",
+				"ui_onlineCategory" : "在线壁纸分类",
+				"ui_onlineCategory_random" : "综合随机",
+				"ui_onlineCategory_nature" : "风景",
+				"ui_onlineCategory_anime" : "动漫",
+				"ui_onlineCategory_game" : "游戏",
+				"ui_onlineCategory_animal" : "动物",
+				"ui_onlineCategory_city" : "城市",
+				"ui_onlineCategory_abstract" : "抽象",
+				"ui_onlineCategory_space" : "宇宙",
+				"ui_onlineCategory_car" : "汽车",
+				"ui_onlineCategory_girl" : "美女",
+				"ui_onlineCategory_sport" : "运动",
+				"ui_onlineCategory_custom" : "关键词搜索",
+				"ui_onlineKeyword" : "搜索关键词",
+				"ui_onlineResolution" : "壁纸尺寸",
+				"ui_onlineResolution_720p" : "1280×720",
+				"ui_onlineResolution_768p" : "1366×768",
+				"ui_onlineResolution_900p" : "1600×900",
+				"ui_onlineResolution_1080p" : "1920×1080",
+				"ui_onlineResolution_1440p" : "2560×1440",
+				"ui_onlineResolution_4k" : "3840×2160"
 			}
 		},
 		"properties" : 
@@ -72,8 +120,8 @@
 			"apiKey" : 
 			{
 				"condition" : "showWeather.value == true",
-				"index" : 11,
-				"order" : 111,
+				"index" : 15,
+				"order" : 115,
 				"text" : "ui_apiKey",
 				"type" : "textinput",
 				"value" : ""
@@ -81,14 +129,14 @@
 			"apihelp" : 
 			{
 				"condition" : "showWeather.value == true",
-				"index" : 12,
-				"order" : 112,
+				"index" : 16,
+				"order" : 116,
 				"text" : "<a href='https://steamcommunity.com/sharedfiles/filedetails/?id=3277017252' >没有apiKey?点击这里查看帮助</a>"
 			},
 			"audioVisualizer" : 
 			{
-				"index" : 13,
-				"order" : 113,
+				"index" : 17,
+				"order" : 117,
 				"text" : "ui_audioVisualizer",
 				"type" : "bool",
 				"value" : true
@@ -120,8 +168,8 @@
 			"cityCode" : 
 			{
 				"condition" : "showWeather.value == true",
-				"index" : 10,
-				"order" : 110,
+				"index" : 14,
+				"order" : 114,
 				"text" : "ui_cityCode",
 				"type" : "textinput",
 				"value" : "110000"
@@ -129,8 +177,8 @@
 			"enableBar" : 
 			{
 				"condition" : "audioVisualizer.value == true",
-				"index" : 14,
-				"order" : 114,
+				"index" : 18,
+				"order" : 118,
 				"text" : "ui_enableBar",
 				"type" : "bool",
 				"value" : true
@@ -138,18 +186,18 @@
 			"enableCircle" : 
 			{
 				"condition" : "audioVisualizer.value == true",
-				"index" : 15,
-				"order" : 115,
+				"index" : 19,
+				"order" : 119,
 				"text" : "ui_enableCircle",
 				"type" : "bool",
 				"value" : false
 			},
 			"fileDirectory" : 
 			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
-				"index" : 5,
+				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"local\"",
+				"index" : 9,
 				"mode" : "ondemand",
-				"order" : 105,
+				"order" : 106,
 				"text" : "ui_fileDirectory",
 				"type" : "directory",
 				"value" : ""
@@ -158,7 +206,7 @@
 			{
 				"condition" : "showBackground.value == true && backgroundType.value == \"static\"",
 				"index" : 2,
-				"order" : 102,
+				"order" : 109,
 				"text" : "ui_filePath",
 				"type" : "file",
 				"value" : ""
@@ -167,10 +215,10 @@
 			{
 				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
 				"fraction" : true,
-				"index" : 6,
+				"index" : 10,
 				"max" : 60,
 				"min" : 0.1,
-				"order" : 106,
+				"order" : 107,
 				"precision" : 2,
 				"step" : 0.1,
 				"text" : "ui_picDuration",
@@ -194,8 +242,8 @@
 			},
 			"showClock" : 
 			{
-				"index" : 8,
-				"order" : 108,
+				"index" : 12,
+				"order" : 112,
 				"text" : "ui_showClock",
 				"type" : "bool",
 				"value" : true
@@ -203,16 +251,16 @@
 			"showFPS" : 
 			{
 				"condition" : "audioVisualizer.value == true",
-				"index" : 16,
-				"order" : 116,
+				"index" : 20,
+				"order" : 120,
 				"text" : "ui_showFPS",
 				"type" : "bool",
 				"value" : false
 			},
 			"showWeather" : 
 			{
-				"index" : 9,
-				"order" : 109,
+				"index" : 13,
+				"order" : 113,
 				"text" : "ui_showWeather",
 				"type" : "bool",
 				"value" : true
@@ -220,7 +268,7 @@
 			"switchAnimation" : 
 			{
 				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
-				"index" : 7,
+				"index" : 11,
 				"options" : 
 				[
 					{
@@ -256,17 +304,17 @@
 						"value" : "random"
 					}
 				],
-				"order" : 107,
+				"order" : 108,
 				"text" : "ui_switchAnimation",
 				"type" : "combo",
-				"value" : "fade"
+				"value" : "random"
 			},
 			"videoFilePath" : 
 			{
 				"condition" : "showBackground.value == true && backgroundType.value == \"video\"",
 				"fileType" : "video",
 				"index" : 3,
-				"order" : 103,
+				"order" : 110,
 				"text" : "ui_videoFilePath",
 				"type" : "file",
 				"value" : ""
@@ -278,12 +326,137 @@
 				"index" : 4,
 				"max" : 1,
 				"min" : 0,
-				"order" : 104,
+				"order" : 111,
 				"precision" : 3,
 				"step" : 0.01,
 				"text" : "ui_videoVolume",
 				"type" : "slider",
 				"value" : 0.5
+			},
+			"wallpaperSource" : 
+			{
+				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
+				"index" : 5,
+				"options" : 
+				[
+					{
+						"label" : "ui_local",
+						"value" : "local"
+					},
+					{
+						"label" : "ui_online",
+						"value" : "online"
+					}
+				],
+				"order" : 102,
+				"text" : "ui_wallpaperSource",
+				"type" : "combo",
+				"value" : "local"
+			},
+			"onlineCategory" : 
+			{
+				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\"",
+				"index" : 6,
+				"options" : 
+				[
+					{
+						"label" : "ui_onlineCategory_random",
+						"value" : "random"
+					},
+					{
+						"label" : "ui_onlineCategory_nature",
+						"value" : "nature"
+					},
+					{
+						"label" : "ui_onlineCategory_anime",
+						"value" : "anime"
+					},
+					{
+						"label" : "ui_onlineCategory_game",
+						"value" : "game"
+					},
+					{
+						"label" : "ui_onlineCategory_animal",
+						"value" : "animal"
+					},
+					{
+						"label" : "ui_onlineCategory_city",
+						"value" : "city"
+					},
+					{
+						"label" : "ui_onlineCategory_abstract",
+						"value" : "abstract"
+					},
+					{
+						"label" : "ui_onlineCategory_space",
+						"value" : "space"
+					},
+					{
+						"label" : "ui_onlineCategory_car",
+						"value" : "car"
+					},
+					{
+						"label" : "ui_onlineCategory_girl",
+						"value" : "girl"
+					},
+					{
+						"label" : "ui_onlineCategory_sport",
+						"value" : "sport"
+					},
+					{
+						"label" : "ui_onlineCategory_custom",
+						"value" : "custom"
+					}
+				],
+				"order" : 103,
+				"text" : "ui_onlineCategory",
+				"type" : "combo",
+				"value" : "random"
+			},
+			"onlineResolution" : 
+			{
+				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\"",
+				"index" : 7,
+				"options" : 
+				[
+					{
+						"label" : "ui_onlineResolution_720p",
+						"value" : "1280x720"
+					},
+					{
+						"label" : "ui_onlineResolution_768p",
+						"value" : "1366x768"
+					},
+					{
+						"label" : "ui_onlineResolution_900p",
+						"value" : "1600x900"
+					},
+					{
+						"label" : "ui_onlineResolution_1080p",
+						"value" : "1920x1080"
+					},
+					{
+						"label" : "ui_onlineResolution_1440p",
+						"value" : "2560x1440"
+					},
+					{
+						"label" : "ui_onlineResolution_4k",
+						"value" : "3840x2160"
+					}
+				],
+				"order" : 104,
+				"text" : "ui_onlineResolution",
+				"type" : "combo",
+				"value" : "2560x1440"
+			},
+			"onlineKeyword" : 
+			{
+				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\" && onlineCategory.value == \"custom\"",
+				"index" : 8,
+				"order" : 105,
+				"text" : "ui_onlineKeyword",
+				"type" : "textinput",
+				"value" : ""
 			}
 		},
 		"supportsaudioprocessing" : true

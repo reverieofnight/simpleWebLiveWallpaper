@@ -5,6 +5,12 @@ const store = {
             bgSet:{
                 showBackground:'',
                 backgroundType:'',
+                wallpaperSource:'',
+                onlineCategory:'',
+                onlineResolution:'',
+                onlineKeyword:'',
+                onlineLoading:false,
+                onlineError:'',
                 filePath:'',
                 videoFilePath:'',
                 videoVolume:'',

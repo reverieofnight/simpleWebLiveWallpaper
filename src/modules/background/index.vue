@@ -39,6 +39,77 @@ const nextRef = ref();
 const currentRef = ref();
 const duration = computed(() => store.bgSet.duration)
 const fileDirectory = computed(() => store.bgSet.fileDirectory)
+const wallpaperSource = computed(() => store.bgSet.wallpaperSource)
+const onlineCategory = computed(() => store.bgSet.onlineCategory)
+const onlineResolution = computed(() => store.bgSet.onlineResolution)
+const onlineKeyword = computed(() => store.bgSet.onlineKeyword)
+
+// ==================== 在线壁纸 API（壁纸API v2.0）====================
+// 分类配置：键为属性面板中的选项值，值为请求参数（category）
+// 参考 https://wp.upx8.com/（双数据源自动切换 + 必应兜底，7×24 可用）
+const ONLINE_CATEGORY_CONFIG = {
+  random:          {},
+  nature:          { category: 'nature' },
+  anime:           { category: 'anime' },
+  game:            { category: 'game' },
+  animal:          { category: 'animal' },
+  city:            { category: 'city' },
+  abstract:        { category: 'abstract' },
+  space:           { category: 'space' },
+  car:             { category: 'car' },
+  girl:            { category: 'girl' },
+  sport:           { category: 'sport' },
+  custom:          { custom: true },
+}
+
+/** 根据用户选择的分类与尺寸生成在线壁纸请求地址（302 重定向到真实图片，降级方案） */
+function getOnlineWallpaperUrl() {
+  return buildOnlineApiUrl(false);
+}
+/** 生成在线壁纸 JSON 接口地址（可获取真实图片地址，用于缓存） */
+function getOnlineWallpaperJsonUrl() {
+  return buildOnlineApiUrl(true);
+}
+/** 拼接壁纸 API 请求地址 */
+function buildOnlineApiUrl(jsonMode) {
+  const cfg = ONLINE_CATEGORY_CONFIG[onlineCategory.value] || ONLINE_CATEGORY_CONFIG.random;
+  const params = [];
+  // 自定义关键词搜索：使用用户填写的关键词，为空则综合随机
+  if (cfg.custom) {
+    if (onlineKeyword.value) {
+      params.push('content=' + encodeURIComponent(onlineKeyword.value));
+    }
+  } else if (cfg.content) {
+    // 固定关键词（如「帅哥」）
+    params.push('content=' + encodeURIComponent(cfg.content));
+  } else if (cfg.category) {
+    params.push('category=' + cfg.category);
+  }
+  if (onlineResolution.value) {
+    params.push('resolution=' + onlineResolution.value);
+  }
+  if (jsonMode) {
+    params.push('format=json');
+  }
+  // 加时间戳参数防止浏览器缓存，保证每次都是新图
+  params.push('_=' + Date.now());
+  return 'https://wp.upx8.com/api.php?' + params.join('&');
+}
+/** 请求 JSON 接口获取真实图片地址；失败返回 null（由调用方降级为 302 直链） */
+async function fetchOnlineWallpaperUrl() {
+  try {
+    const res = await fetch(getOnlineWallpaperJsonUrl());
+    if (!res.ok) {
+      return null;
+    }
+    const data = await res.json();
+    const url = data && data.data && data.data.url;
+    return url || null;
+  } catch (e) {
+    console.error('JSON 模式获取在线壁纸地址失败，降级为 302 直链', e);
+    return null;
+  }
+}
 
 /** 切换过渡时长（秒） */
 const DURATION = 1.5;
@@ -52,6 +123,38 @@ function preloadImage(src) {
     img.src = src;
     img.onload = () => resolve(src);
     img.onerror = reject;
+  });
+}
+// 等待图片元素加载完成（用于在线壁纸，避免过渡动画中出现空白）
+function waitForImageLoad(imgEl, timeout = 10000) {
+  return new Promise((resolve, reject) => {
+    if (!imgEl) {
+      reject(new Error('图片元素不存在'));
+      return;
+    }
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('图片加载超时'));
+    }, timeout);
+    const onLoad = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error('图片加载失败'));
+    };
+    function cleanup() {
+      clearTimeout(timer);
+      imgEl.removeEventListener('load', onLoad);
+      imgEl.removeEventListener('error', onError);
+    }
+    imgEl.addEventListener('load', onLoad);
+    imgEl.addEventListener('error', onError);
   });
 }
 //将当前壁纸地址保存在本地
@@ -91,6 +194,9 @@ function onTransitionEnd() {
 	nextRef.value.style.opacity = '0';
 	nextRef.value.style.zIndex = '';
 	currentRef.value.style.opacity = '1';
+	// 动画结束，解锁在线壁纸切换
+	onlineSwitching = false;
+	store.bgSet.onlineLoading = false;
 }
 /** 淡入淡出切换：旧图渐出、新图直接显示 */
 function fade(){
@@ -327,6 +433,9 @@ function handler() {
 		currentRef.value.style.opacity = '1';
 		currentRef.value.addEventListener('transitionend', () => {
 			currentRef.value.style.transition = '';
+			// 首次淡入结束，解锁在线壁纸切换
+			onlineSwitching = false;
+			store.bgSet.onlineLoading = false;
 		}, { once: true });
 		return;
 	}
@@ -335,12 +444,106 @@ function handler() {
 	})
 }
 
+// ==================== 在线壁纸控制 ====================
+
+/** 是否正在执行在线壁纸切换，防止手动点击与定时器重叠 */
+let onlineSwitching = false;
+/** 获取超时提示定时器：2 秒后恢复「下一张」 */
+let onlineErrorTimer = null;
+/** 搜索关键词输入防抖定时器 */
+let keywordTimer = null;
+
+/**
+ * 在线壁纸切换：壁纸API 随机接口每次返回不同的图片，
+ * 采用固定图层角色——preRef 承载旧图、nextRef 加载新图、currentRef 常驻基底，
+ * 复用 handler() 动画体系，让在线壁纸支持用户选择的切换动画（含随机）。
+ */
+async function onlineSwitch() {
+	if(onlineSwitching){
+		return;
+	}
+	onlineSwitching = true;
+	// 新请求开始，清除超时提示并进入获取中状态
+	if(onlineErrorTimer){
+		clearTimeout(onlineErrorTimer);
+		onlineErrorTimer = null;
+	}
+	store.bgSet.onlineError = '';
+	store.bgSet.onlineLoading = true;
+	// 优先 JSON 模式获取真实图片地址（可缓存）；失败降级为 302 直链
+	let url = await fetchOnlineWallpaperUrl();
+	const isRealUrl = !!url;
+	if(!isRealUrl){
+		url = getOnlineWallpaperUrl();
+	}
+	const oldSrc = nextBackSrc;
+	preBackSrc = oldSrc;
+	nextBackSrc = url;
+	// 新图先隐藏再设置地址，避免加载完成瞬间闪现旧图
+	nextRef.value.style.transition = 'none';
+	nextRef.value.style.opacity = '0';
+	nextRef.value.src = url;
+	try {
+		// 等待新图加载完成再播放切换动画，避免过渡中出现空白
+		await waitForImageLoad(nextRef.value);
+		// 加载期间可能已切出在线来源，放弃本次切换
+		if(wallpaperSource.value !== 'online'){
+			nextBackSrc = oldSrc;
+			nextRef.value.src = '';
+			onlineSwitching = false;
+			store.bgSet.onlineLoading = false;
+			return;
+		}
+		// 拿到真实地址并加载成功：缓存以便刷新后恢复同一张
+		if(isRealUrl){
+			saveWallpaperFileInfo(url);
+		}
+		handler();
+	} catch (e) {
+		console.error('在线壁纸获取失败，跳过本次切换', e);
+		// 回滚数据层，保持当前壁纸不变
+		nextBackSrc = oldSrc;
+		nextRef.value.src = '';
+		onlineSwitching = false;
+		store.bgSet.onlineLoading = false;
+		// 报错提示：独立文本行显示错误信息 3 秒，不阻塞下次点击
+		const isTimeout = String(e && e.message || '').includes('超时');
+		store.bgSet.onlineError = isTimeout ? '获取超时，请检查网络后重试' : '获取失败，请重试';
+		onlineErrorTimer = setTimeout(() => {
+			store.bgSet.onlineError = '';
+			onlineErrorTimer = null;
+		}, 3000);
+	}
+}
+
 // ==================== 幻灯片控制 ====================
 
 /** 切换幻灯片：首次优先恢复本地记录，后续随机获取新壁纸 */
 async function switchBackgroundImage() {
 	if(firstIn){
 		firstIn = false;
+		if(wallpaperSource.value === 'online'){
+			// 在线壁纸：duration 内恢复上次缓存的真实地址，超时则重新获取
+			let wallpaper = getWallpaperFileInfo();
+			if(wallpaper){
+				let now = new Date().getTime();
+				if(now - wallpaper.time < duration.value){
+					try {
+						await preloadImage(wallpaper.filePath);
+						if(nextBackSrc){
+							preBackSrc = nextBackSrc;
+						}
+						nextBackSrc = wallpaper.filePath;
+						handler();
+						return;
+					} catch (e) {
+						console.log('在线壁纸缓存恢复失败，重新获取', e);
+					}
+				}
+			}
+			await getWallpaperFilePath();
+			return;
+		}
 		let wallpaper = getWallpaperFileInfo();
 		if(wallpaper){
 			let now = new Date().getTime();
@@ -375,6 +578,12 @@ async function switchBackgroundImage() {
 			handler();
 		};
 
+		// 在线壁纸来源：调用壁纸API 随机壁纸接口获取一张在线壁纸
+		if (wallpaperSource.value === 'online') {
+			await onlineSwitch();
+			return;
+		}
+
 		if (process.env.NODE_ENV === 'production') {
 			return new Promise((resolve,reject) => {
 				window.wallpaperRequestRandomFileForProperty('fileDirectory',async (propertyName, filePath) => {
@@ -405,7 +614,8 @@ async function switchBackgroundImage() {
 }
 /** 初始化幻灯片定时器：延迟后首次切换并启动定时轮播 */
 function initSlide() {
-	if(!fileDirectory.value){
+	// 本地来源必须有文件目录，在线来源不依赖文件目录
+	if(wallpaperSource.value !== 'online' && !fileDirectory.value){
 		console.log('未检测到文件目录！');
 		return;
 	}
@@ -453,10 +663,25 @@ function destroySlide() {
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';
 	currentRef.value.style.transition = '';
+	nextRef.value.style.zIndex = '';
+	currentRef.value.style.zIndex = '';
 	firstIn = true;
 	currentSrc.value = '';
+	nextSrc.value = '';
 	preBackSrc = '';
 	nextBackSrc = '';
+	// 重置在线壁纸切换状态
+	onlineSwitching = false;
+	if(onlineErrorTimer){
+		clearTimeout(onlineErrorTimer);
+		onlineErrorTimer = null;
+	}
+	if(keywordTimer){
+		clearTimeout(keywordTimer);
+		keywordTimer = null;
+	}
+	store.bgSet.onlineLoading = false;
+	store.bgSet.onlineError = '';
 }
 
 // ==================== 视频控制 ====================
@@ -519,6 +744,10 @@ function destroy() {
 }
 /** 手动切换下一张壁纸（由父组件按钮触发） */
 function handleClickNext(){
+	// 在线壁纸加载中禁止再次点击，防止重复请求接口
+	if(store.bgSet.onlineLoading){
+		return;
+	}
 	if(backgroundType.value ==='slide'){
 		switchBackgroundImage();
 	}
@@ -572,6 +801,11 @@ function handleDurationChange(val) {
 /** 壁纸目录变化时重新初始化幻灯片 */
 function handleFileDirectoryChange(val) {
 	console.log('文件目录改变',val);
+	initSlide();
+}
+/** 壁纸来源（本地/在线）变化时重新初始化幻灯片 */
+function handleWallpaperSourceChange(val) {
+	console.log('壁纸来源改变',val);
 	initSlide();
 }
 /** 视频文件路径变化时重新加载或销毁播放器 */
@@ -638,6 +872,20 @@ onMounted(() => {
 	watch(backgroundType, handleBackgroundTypeChange);
 	watch(duration, handleDurationChange);
 	watch(fileDirectory, handleFileDirectoryChange);
+	watch(wallpaperSource, handleWallpaperSourceChange);
+	watch(onlineCategory, handleWallpaperSourceChange);
+	watch(onlineResolution, handleWallpaperSourceChange);
+	// 关键词搜索输入防抖：连续输入时延迟 300ms 再重新获取壁纸
+	watch(onlineKeyword, (val) => {
+		console.log('搜索关键词改变',val);
+		if(keywordTimer){
+			clearTimeout(keywordTimer);
+		}
+		keywordTimer = setTimeout(() => {
+			keywordTimer = null;
+			handleWallpaperSourceChange();
+		}, 300);
+	});
 	watch(videoFilePath, handleVideoFilePathChange);
 	watch(videoVolume, handleVideoVolumeChange);
 	watch(switchAnimation, handleSwitchAnimationChange);
