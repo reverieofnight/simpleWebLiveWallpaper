@@ -70,7 +70,7 @@ function init(){
     time.weekday = translate.weekday.en[dayjs().day()];
     time.hour = nowTime.slice(11,13);
     time.minute = nowTime.slice(14,16);
-    if(time.second !== nowTime.slice(17.19)){
+    if(time.second !== nowTime.slice(17,19)){
       dotActive.value = !dotActive.value;
     }
     time.second = nowTime.slice(17,19);
