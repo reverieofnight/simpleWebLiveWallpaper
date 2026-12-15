@@ -17,7 +17,7 @@
       <div class="city">{{ lives.city }}</div>
       <div class="message" :style="{opacity:message.opacity}">{{ message.value }}</div>
     </div>
-    <canvas id="rain-canvas" ref="rainCanvas"></canvas>
+    <canvas id="weather-canvas" ref="weatherCanvas"></canvas>
   </div>
 </template>
 
@@ -148,20 +148,23 @@ function getOfflineWeather(){
   }
 }
 //设置天气并且判断是否开启特效
-let raining = false;//是否正在下雨
 function setWeatherData(data){
   Object.assign(lives,data);
   showMessage();
   if(lives.weather){
-    // lives.weather = '中雨';
+    // lives.weather = '中雪';
     let weather = weatherMerge(lives.weather);
-    if(['雨','雨夹雪'].includes(weather)){
+    if(weather === '雨'){
       //开启下雨效果
-      initRain();
+      startWeatherEffect('rain');
+    } else if(weather === '雪'){
+      //开启下雪效果
+      startWeatherEffect('snow');
+    } else if(weather === '雨夹雪'){
+      //雨夹雪同时飘雨和雪
+      startWeatherEffect('sleet');
     } else {
-      if(raining){
-        stopRain();
-      }
+      stopWeatherEffect();
     }
   }
   //显示天气数据更新提示
@@ -180,107 +183,202 @@ function calcComfort(humidity){
     return 'cry'
   }
 }
-//下雨效果实现
-let rainCanvas = '';
-let ctx = ''
+//天气特效实现（雨、雪、雨夹雪）
+let weatherCanvas = '';
+let ctx = '';
 const rainArr = [];
+const snowArr = [];
+const SNOW_FALL_SPEED = 300;//所有下雪特效统一的雪花下落速度(px/s)
+let activeEffect = ''; // '' | 'rain' | 'snow' | 'sleet'
+let rainTarget = 0;
+let snowTarget = 0;
+let effectRaf = 0;
+let lastDrawTime = 0;
+let effectTime = 0;
 const fpsLimit = computed(() => store.fpsLimit);
 onMounted(() => {
-  rainCanvas = document.getElementById('rain-canvas')
-  rainCanvas.width = window.innerWidth;
-  rainCanvas.height = window.innerHeight;
-  ctx = rainCanvas.getContext('2d');
+  weatherCanvas = document.getElementById('weather-canvas');
+  resizeWeatherCanvas();
+  ctx = weatherCanvas.getContext('2d');
   emitter.on('windowResize', () => {
-    rainCanvas.width = window.innerWidth;
-    rainCanvas.height = window.innerHeight;
+    resizeWeatherCanvas();
   })
 })
-let rainTimer = '';
-function initRain(){
-  raining = true;
-  if(rainTimer){
-    clearTimeout(rainTimer);
+function resizeWeatherCanvas(){
+  if(!weatherCanvas){
+    return;
   }
-  genRain();
+  weatherCanvas.width = window.innerWidth;
+  weatherCanvas.height = window.innerHeight;
 }
-function stopRain(){
-  raining = false;
-  if(rainTimer){
-    clearTimeout(rainTimer);
+function startWeatherEffect(type){
+  if(activeEffect === type){
+    updateEffectTargets(type);
+    syncParticles();
+    return;
   }
+  stopWeatherEffect();
+  activeEffect = type;
+  updateEffectTargets(type);
+  syncParticles();
+  if(!ctx){
+    return;
+  }
+  lastDrawTime = 0;
+  effectRaf = requestAnimationFrame(drawWeatherEffect);
 }
-function genRain(){
-  let y = -100;
-  let num = 1;
-  weatherMergeList['雨'].forEach((e,index) => {
-    if(e === lives.weather){
-      num = (index + 1) * (index + 1);
-    }
-  })
-  weatherMergeList['雨夹雪'].forEach((e,index) => {
-    if(e === lives.weather){
-      num = (index + 1) * (index + 1);
-    }
-  })
-  for(let i = 0; i < num;i++){
-    let x = Math.random() * window.innerWidth;
-    let height = Math.random()*40 + 10;
-    let width = height / 50;
-    let speed = height / 1;
-    let opacity = height / 50;
-    let rain = {
-      x,
-      y,
-      width,
-      height,
-      speed,
-      opacity,
-    }
-    rainArr.push(rain);
+function stopWeatherEffect(){
+  activeEffect = '';
+  if(effectRaf){
+    cancelAnimationFrame(effectRaf);
+    effectRaf = 0;
   }
-  //如果绘画已经停止，重新启动绘画
-  if(rainArr.length === num){
-    requestAnimationFrame(drawRain);
-  }
-  if(raining){
-    rainTimer = setTimeout(() => {
-      genRain();
-    }, 50)
+  rainArr.length = 0;
+  snowArr.length = 0;
+  rainTarget = 0;
+  snowTarget = 0;
+  lastDrawTime = 0;
+  effectTime = 0;
+  if(ctx && weatherCanvas){
+    ctx.clearRect(0,0,weatherCanvas.width,weatherCanvas.height);
   }
 }
-let last = '';
-let fpsThreshold = 0;
-//绘制雨滴将落的效果
-function drawRain(){
-  if(!last){
-    last = performance.now() / 1000;
+function updateEffectTargets(type){
+  rainTarget = 0;
+  snowTarget = 0;
+  if(type === 'rain'){
+    rainTarget = getRainCount();
+  } else if(type === 'snow'){
+    snowTarget = getSnowCount();
+  } else if(type === 'sleet'){
+    rainTarget = 120;
+    snowTarget = 70;
+  }
+}
+//根据雨势等级计算雨滴数量
+function getRainCount(){
+  let level = weatherMergeList['雨'].indexOf(lives.weather);
+  if(level === -1){
+    level = 2;
+  }
+  return Math.min(560, 60 + level * 28);
+}
+//根据雪势等级计算雪花数量
+function getSnowCount(){
+  const snowCounts = [30, 45, 60, 90, 130, 180, 75, 110, 155, 30];
+  let level = weatherMergeList['雪'].indexOf(lives.weather);
+  if(level === -1){
+    level = 2;
+  }
+  return snowCounts[level];
+}
+function syncParticles(){
+  const needRain = activeEffect === 'rain' || activeEffect === 'sleet';
+  const needSnow = activeEffect === 'snow' || activeEffect === 'sleet';
+  if(needRain){
+    while(rainArr.length < rainTarget){
+      rainArr.push(createRain(Math.random() * window.innerHeight));
+    }
+    if(rainArr.length > rainTarget){
+      rainArr.length = rainTarget;
+    }
   } else {
-    let now = performance.now() / 1000;
-    let dt = Math.min(now - last,1);
-    last = now; 
-    if(fpsLimit.value > 0){
-      fpsThreshold += dt;
-      if(fpsThreshold < 1.0 / fpsLimit.value){
-        requestAnimationFrame(drawRain);
-        return;
-      }
-      fpsThreshold -= 1.0 / fpsLimit.value;
-    }
+    rainArr.length = 0;
   }
-  ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
-  rainArr.forEach((e,index) => {
-    ctx.fillStyle = 'rgb(255,255,255,' + e.opacity + ')';
-    ctx.fillRect(e.x,e.y,e.width,e.height);
-    e.y = e.y + e.speed * (60 / fpsLimit.value);
-    if(e.y > window.innerHeight){
-      rainArr.splice(index,1);
+  if(needSnow){
+    while(snowArr.length < snowTarget){
+      snowArr.push(createSnow(Math.random() * window.innerHeight));
     }
-  })
-  if(rainArr.length > 0){
-    requestAnimationFrame(drawRain);
+    if(snowArr.length > snowTarget){
+      snowArr.length = snowTarget;
+    }
   } else {
-    ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+    snowArr.length = 0;
   }
+}
+function createRain(y){
+  const depth = Math.random();
+  const width = window.innerWidth;
+  return {
+    x: Math.random() * (width + 120) - 120,
+    y,
+    length: 8 + depth * 14,
+    slant: 0.18 + Math.random() * 0.1,
+    speed: 600 + depth * 500,
+    lineWidth: 1 + depth * 0.9,
+    opacity: 0.2 + depth * 0.35,
+  };
+}
+function createSnow(y){
+  const radius = Math.random() * 2.5 + 1;
+  const depth = (radius - 1) / 2.5;
+  return {
+    x: Math.random() * window.innerWidth,
+    y,
+    radius,
+    speed: SNOW_FALL_SPEED,
+    drift: (Math.random() - 0.5) * 24,
+    swayAmp: 8 + Math.random() * 16,
+    swayFreq: 0.6 + Math.random() * 1.4,
+    phase: Math.random() * Math.PI * 2,
+    opacity: 0.45 + depth * 0.5,
+  };
+}
+function drawWeatherEffect(now){
+  if(!activeEffect || !ctx){
+    return;
+  }
+  if(!lastDrawTime){
+    lastDrawTime = now;
+  }
+  const minFrameTime = fpsLimit.value > 0 ? 1000 / fpsLimit.value : 0;
+  const elapsed = now - lastDrawTime;
+  if(minFrameTime && elapsed < minFrameTime){
+    effectRaf = requestAnimationFrame(drawWeatherEffect);
+    return;
+  }
+  lastDrawTime = now;
+  const dt = Math.min(elapsed / 1000, 0.1);
+  const width = weatherCanvas.width;
+  const height = weatherCanvas.height;
+  effectTime += dt;
+  ctx.clearRect(0,0,width,height);
+  //绘制雨滴下落
+  ctx.lineCap = 'round';
+  for(const e of rainArr){
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,' + e.opacity + ')';
+    ctx.lineWidth = e.lineWidth;
+    ctx.moveTo(e.x, e.y);
+    ctx.lineTo(e.x + e.length * e.slant, e.y + e.length);
+    ctx.stroke();
+    e.x += e.speed * e.slant * dt;
+    e.y += e.speed * dt;
+    if(e.y > height + e.length){
+      e.y = -e.length - Math.random() * 30;
+      e.x = Math.random() * (width + 120) - 120;
+    }
+  }
+  //绘制雪花飘落
+  for(const e of snowArr){
+    const drawX = e.x + Math.sin(e.phase + effectTime * e.swayFreq) * e.swayAmp;
+    ctx.beginPath();
+    ctx.arc(drawX,e.y,e.radius,0,Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,' + e.opacity + ')';
+    ctx.fill();
+    e.y += e.speed * dt;
+    e.x += e.drift * dt;
+    if(e.x < -e.swayAmp - e.radius){
+      e.x = width + e.swayAmp + e.radius;
+    } else if(e.x > width + e.swayAmp + e.radius){
+      e.x = -e.swayAmp - e.radius;
+    }
+    if(e.y - e.radius > height){
+      e.y = -e.radius - Math.random() * 40;
+      e.x = Math.random() * width;
+    }
+  }
+  effectRaf = requestAnimationFrame(drawWeatherEffect);
 }
 
 // 阴天效果
@@ -290,10 +388,8 @@ function destroy(){
   if(timer){
     clearInterval(timer);
   }
-  //结束下雨
-  if(raining){
-    stopRain();
-  }
+  //结束天气特效
+  stopWeatherEffect();
   //隐藏天气层
   if(lives.adcode){
     lives.adcode = '';
@@ -367,8 +463,11 @@ defineExpose({
       filter: drop-shadow(0 0 3px rgba(0,0,0,0.4));
     }
   }
-  #rain-canvas{
+  #weather-canvas{
     position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
   }
   
 }
