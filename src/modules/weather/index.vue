@@ -188,7 +188,8 @@ let weatherCanvas = '';
 let ctx = '';
 const rainArr = [];
 const snowArr = [];
-const SNOW_FALL_SPEED = 300;//所有下雪特效统一的雪花下落速度(px/s)
+const SPEED_BASE_HEIGHT = 1080;//速度基准屏幕高度，实际速度会按当前屏幕高度等比缩放
+const SNOW_FALL_SPEED = 300;//以 1080p 高度为基准的雪花下落速度(px/s)
 let activeEffect = ''; // '' | 'rain' | 'snow' | 'sleet'
 let rainTarget = 0;
 let snowTarget = 0;
@@ -304,7 +305,7 @@ function createRain(y){
     y,
     length: 8 + depth * 14,
     slant: 0.18 + Math.random() * 0.1,
-    speed: 600 + depth * 500,
+    speed: 850 + depth * 650,
     lineWidth: 1 + depth * 0.9,
     opacity: 0.2 + depth * 0.35,
   };
@@ -341,6 +342,7 @@ function drawWeatherEffect(now){
   const dt = Math.min(elapsed / 1000, 0.1);
   const width = weatherCanvas.width;
   const height = weatherCanvas.height;
+  const speedScale = height / SPEED_BASE_HEIGHT;
   effectTime += dt;
   ctx.clearRect(0,0,width,height);
   //绘制雨滴下落
@@ -352,8 +354,8 @@ function drawWeatherEffect(now){
     ctx.moveTo(e.x, e.y);
     ctx.lineTo(e.x + e.length * e.slant, e.y + e.length);
     ctx.stroke();
-    e.x += e.speed * e.slant * dt;
-    e.y += e.speed * dt;
+    e.x += e.speed * e.slant * speedScale * dt;
+    e.y += e.speed * speedScale * dt;
     if(e.y > height + e.length){
       e.y = -e.length - Math.random() * 30;
       e.x = Math.random() * (width + 120) - 120;
@@ -366,8 +368,8 @@ function drawWeatherEffect(now){
     ctx.arc(drawX,e.y,e.radius,0,Math.PI * 2);
     ctx.fillStyle = 'rgba(255,255,255,' + e.opacity + ')';
     ctx.fill();
-    e.y += e.speed * dt;
-    e.x += e.drift * dt;
+    e.y += e.speed * speedScale * dt;
+    e.x += e.drift * speedScale * dt;
     if(e.x < -e.swayAmp - e.radius){
       e.x = width + e.swayAmp + e.radius;
     } else if(e.x > width + e.swayAmp + e.radius){
