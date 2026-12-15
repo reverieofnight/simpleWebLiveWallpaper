@@ -208,8 +208,8 @@ onMounted(() => {
     //显示天气
     store.weatherSet.showWeather = true;
     store.weatherSet.cityCode = '320281';//江阴市
-    //apiKey
-    store.weatherSet.apiKey = 'c7fee6c6ae63763b4d8529c9a8589c83';
+    //apiKey（本地开发通过环境变量配置，避免将 Key 写入源码）
+    store.weatherSet.apiKey = import.meta.env.VITE_AMAP_API_KEY || '';
     weatherModuleRef.value.init();
     //音频可视化
     store.visSet.audioVisualizer = true;
