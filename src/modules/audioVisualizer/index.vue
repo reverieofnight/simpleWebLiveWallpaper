@@ -15,6 +15,7 @@ const store = useStore();
 const fpsLimit = computed(() => store.fpsLimit);
 const enableBar = computed(() => store.visSet.enableBar);
 const enableCircle = computed(() => store.visSet.enableCircle);
+const circleFillEffect = computed(() => store.visSet.circleFillEffect);
 const showFPS = computed(() => store.visSet.showFPS);
 let initTimer = null;
 let audioSimulatorTimer = '';
@@ -329,6 +330,20 @@ function drawCircleInit(){
     cosCache[i] = Math.cos(angleStep * i); // 预计算 cos 值
     sinCache[i] = Math.sin(angleStep * i); // 预计算 sin 值
   }
+  // 预生成毛玻璃噪点纹理
+  const frostCanvas = document.createElement('canvas');
+  frostCanvas.width = 128;
+  frostCanvas.height = 128;
+  const frostCtx = frostCanvas.getContext('2d');
+  const frostImage = frostCtx.createImageData(128, 128);
+  for (let i = 0; i < frostImage.data.length; i += 4) {
+    frostImage.data[i] = 255;
+    frostImage.data[i + 1] = 255;
+    frostImage.data[i + 2] = 255;
+    frostImage.data[i + 3] = Math.random() * 24;
+  }
+  frostCtx.putImageData(frostImage, 0, 0);
+  const frostPattern = cctx.createPattern(frostCanvas, 'repeat');
   circleAniId = requestAnimationFrame(drawCircle);
   function drawCircle(){
     if(!last){
@@ -369,10 +384,12 @@ function drawCircleInit(){
 
     // 先计算所有点坐标
     const points = new Array(barCount);
+    let maxRadius = baseRadius;
     for (let i = 0; i < barCount; i++) {
       // 增大音频数据对半径偏移量的影响，增强反应强度
       const offset = currentData[i] * 150;
       const radius = baseRadius + offset;
+      maxRadius = Math.max(maxRadius, radius);
       const x = centerX + radius * cosCache[i];
       const y = centerY + radius * sinCache[i];
       points[i] = { x, y };
@@ -407,6 +424,35 @@ function drawCircleInit(){
       }
 
       cctx.closePath();
+      if (circleFillEffect.value === 'semiTransparent') {
+        // 内部毛玻璃填充：半透明渐变 + 细噪点
+        cctx.save();
+        cctx.shadowColor = 'transparent';
+        cctx.shadowBlur = 0;
+        cctx.shadowOffsetX = 0;
+        cctx.shadowOffsetY = 0;
+        cctx.clip();
+        const glassRadius = maxRadius + 2;
+        const glassGradient = cctx.createRadialGradient(
+          centerX - baseRadius * 0.35,
+          centerY - baseRadius * 0.4,
+          baseRadius * 0.05,
+          centerX,
+          centerY,
+          glassRadius
+        );
+        glassGradient.addColorStop(0, `rgba(255, 255, 255, ${0.16 * alpha})`);
+        glassGradient.addColorStop(0.65, `rgba(255, 255, 255, ${0.08 * alpha})`);
+        glassGradient.addColorStop(1, `rgba(255, 255, 255, ${0.025 * alpha})`);
+        cctx.fillStyle = glassGradient;
+        cctx.fillRect(centerX - glassRadius, centerY - glassRadius, glassRadius * 2, glassRadius * 2);
+        if (frostPattern) {
+          cctx.globalAlpha = alpha * 0.8;
+          cctx.fillStyle = frostPattern;
+          cctx.fillRect(centerX - glassRadius, centerY - glassRadius, glassRadius * 2, glassRadius * 2);
+        }
+        cctx.restore();
+      }
       cctx.stroke();// 绘制路径
     }
     if(!playing.value){

@@ -167,6 +167,10 @@ onMounted(() => {
           let enableCircle = properties.enableCircle.value;
           store.visSet.enableCircle = enableCircle;
         }
+        //圆形频谱填充效果
+        if(properties.circleFillEffect){
+          store.visSet.circleFillEffect = properties.circleFillEffect.value;
+        }
         //显示FPS
         if(properties.showFPS){
           let showFPS = properties.showFPS.value;
@@ -215,6 +219,7 @@ onMounted(() => {
     store.visSet.audioVisualizer = true;
     store.visSet.enableBar = true;
     store.visSet.enableCircle = true;
+    store.visSet.circleFillEffect = 'semiTransparent';
     store.visSet.showFPS = true;
     audioVisualizerModuleRef.value.init();
     //设置fps

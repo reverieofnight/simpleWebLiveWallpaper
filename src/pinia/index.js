@@ -29,6 +29,7 @@ const store = {
                 audioVisualizer:false,
                 enableBar:false,
                 enableCircle:false,
+                circleFillEffect:'semiTransparent',
                 showFPS:false,
             },
             fpsLimit:'',
