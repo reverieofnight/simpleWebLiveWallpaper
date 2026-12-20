@@ -81,24 +81,28 @@ let barWidth = (windowWidth - (127 * interval)) / 128;
 // 定义中心坐标
 let centerX = windowWidth / 2;
 let centerY = windowHeight / 2;
+function setupCanvasSize(canvas, ctx){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(windowWidth * dpr);
+  canvas.height = Math.round(windowHeight * dpr);
+  canvas.style.width = `${windowWidth}px`;
+  canvas.style.height = `${windowHeight}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
 onMounted(() => {
   barCanvas = document.getElementById('bar-canvas');
-  barCanvas.width = windowWidth;
-  barCanvas.height = windowHeight;
   bctx = barCanvas.getContext('2d');
   circleCanvas = document.getElementById('circle-canvas');
-  circleCanvas.width = windowWidth;
-  circleCanvas.height = windowHeight;
   cctx = circleCanvas.getContext('2d');
+  setupCanvasSize(barCanvas, bctx);
+  setupCanvasSize(circleCanvas, cctx);
 })
 
 function handleWindowResize(){
   windowWidth = window.innerWidth;
   windowHeight = window.innerHeight;
-  barCanvas.width = windowWidth;
-  barCanvas.height = windowHeight;
-  circleCanvas.width = windowWidth;
-  circleCanvas.height = windowHeight;
+  setupCanvasSize(barCanvas, bctx);
+  setupCanvasSize(circleCanvas, cctx);
   barWidth = (windowWidth - (127 * interval)) / 128;
   centerX = windowWidth / 2;
   centerY = windowHeight / 2;
@@ -330,20 +334,16 @@ function drawCircleInit(){
     cosCache[i] = Math.cos(angleStep * i); // 预计算 cos 值
     sinCache[i] = Math.sin(angleStep * i); // 预计算 sin 值
   }
-  // 预生成毛玻璃噪点纹理
-  const frostCanvas = document.createElement('canvas');
-  frostCanvas.width = 128;
-  frostCanvas.height = 128;
-  const frostCtx = frostCanvas.getContext('2d');
-  const frostImage = frostCtx.createImageData(128, 128);
-  for (let i = 0; i < frostImage.data.length; i += 4) {
-    frostImage.data[i] = 255;
-    frostImage.data[i + 1] = 255;
-    frostImage.data[i + 2] = 255;
-    frostImage.data[i + 3] = Math.random() * 24;
-  }
-  frostCtx.putImageData(frostImage, 0, 0);
-  const frostPattern = cctx.createPattern(frostCanvas, 'repeat');
+  const glassEl = document.getElementById('circle-glass');
+  const supportsBackdropFilter = typeof CSS !== 'undefined' && CSS.supports &&
+    (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
+  const supportsPathClip = typeof CSS !== 'undefined' && CSS.supports &&
+    CSS.supports('clip-path', 'path("M 0 0 L 1 1 Z")');
+  const supportsFrostedGlass = supportsBackdropFilter && supportsPathClip;
+  let lastGlassLayout = '';
+  let lastGlassPath = '';
+  let lastGlassOpacity = -1;
+  const formatCoord = (value) => Math.round(value * 100) / 100;
   circleAniId = requestAnimationFrame(drawCircle);
   function drawCircle(){
     if(!last){
@@ -373,14 +373,32 @@ function drawCircleInit(){
     // 绘制圆形音频bars（平滑曲线）
     // 根据当前窗口尺寸动态计算基础半径
     const baseRadius = Math.min(windowWidth, windowHeight) * baseRadiusRatio;
+    const useFrostedGlass = circleFillEffect.value === 'frosted' && supportsFrostedGlass && !!glassEl;
+    const useGlassPath = useFrostedGlass;
+    const glassMaxRadius = baseRadius + 150;
+    const glassLeft = centerX - glassMaxRadius;
+    const glassTop = centerY - glassMaxRadius;
+    const glassSize = glassMaxRadius * 2;
+    if (glassEl && useFrostedGlass) {
+      const layoutKey = `${glassLeft}|${glassTop}|${glassSize}`;
+      if (layoutKey !== lastGlassLayout) {
+        glassEl.style.left = `${glassLeft}px`;
+        glassEl.style.top = `${glassTop}px`;
+        glassEl.style.width = `${glassSize}px`;
+        glassEl.style.height = `${glassSize}px`;
+        lastGlassLayout = layoutKey;
+      }
+    }
     // 设置线条样式，应用透明度
     cctx.clearRect(0,0,windowWidth,windowHeight);
-    cctx.strokeStyle = `rgba(255,255,255,${alpha * 0.7})`;
-    cctx.lineWidth = 3;
-    cctx.shadowColor = `rgba(0, 0, 0, ${alpha * 0.5})`;
-    cctx.shadowBlur = 5;
-    cctx.shadowOffsetX = 2;
-    cctx.shadowOffsetY = 2;
+    if (!useFrostedGlass) {
+      cctx.strokeStyle = `rgba(255,255,255,${alpha * 0.7})`;
+      cctx.lineWidth = 3;
+      cctx.shadowColor = `rgba(0, 0, 0, ${alpha * 0.5})`;
+      cctx.shadowBlur = 5;
+      cctx.shadowOffsetX = 2;
+      cctx.shadowOffsetY = 2;
+    }
 
     // 先计算所有点坐标
     const points = new Array(barCount);
@@ -395,6 +413,8 @@ function drawCircleInit(){
       points[i] = { x, y };
     }
 
+    let glassPath = '';
+    let shadowPath = null;
     if (points.length > 1) {
       // 使用 Catmull-Rom 样条 + 贝塞尔曲线绘制闭合平滑曲线
       const len = points.length;
@@ -405,8 +425,15 @@ function drawCircleInit(){
 
       cctx.beginPath();
       // 起点
-      const p1 = getPoint(0);
-      cctx.moveTo(p1.x, p1.y);
+      const startPoint = getPoint(0);
+      cctx.moveTo(startPoint.x, startPoint.y);
+      if (useFrostedGlass) {
+        shadowPath = new Path2D();
+        shadowPath.moveTo(startPoint.x, startPoint.y);
+      }
+      if (useGlassPath) {
+        glassPath = `M ${formatCoord(startPoint.x - glassLeft)} ${formatCoord(startPoint.y - glassTop)}`;
+      }
 
       for (let i = 0; i < len; i++) {
         const p0 = getPoint(i - 1);
@@ -421,11 +448,24 @@ function drawCircleInit(){
         const cp2y = p2.y - (p3.y - p1.y) / 6;
 
         cctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+        if (useFrostedGlass) {
+          shadowPath.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+        }
+        if (useGlassPath) {
+          glassPath += ` C ${formatCoord(cp1x - glassLeft)} ${formatCoord(cp1y - glassTop)} ${formatCoord(cp2x - glassLeft)} ${formatCoord(cp2y - glassTop)} ${formatCoord(p2.x - glassLeft)} ${formatCoord(p2.y - glassTop)}`;
+        }
       }
 
       cctx.closePath();
-      if (circleFillEffect.value === 'semiTransparent') {
-        // 内部毛玻璃填充：半透明渐变 + 细噪点
+      if (useFrostedGlass) {
+        shadowPath.closePath();
+      }
+      if (useGlassPath) {
+        glassPath += ' Z';
+      }
+      const shouldDrawCanvasFill = circleFillEffect.value === 'semiTransparent' || (circleFillEffect.value === 'frosted' && !useFrostedGlass);
+      if (shouldDrawCanvasFill) {
+        // 保底半透明填充：半透明渐变
         cctx.save();
         cctx.shadowColor = 'transparent';
         cctx.shadowBlur = 0;
@@ -446,14 +486,66 @@ function drawCircleInit(){
         glassGradient.addColorStop(1, `rgba(255, 255, 255, ${0.025 * alpha})`);
         cctx.fillStyle = glassGradient;
         cctx.fillRect(centerX - glassRadius, centerY - glassRadius, glassRadius * 2, glassRadius * 2);
-        if (frostPattern) {
-          cctx.globalAlpha = alpha * 0.8;
-          cctx.fillStyle = frostPattern;
-          cctx.fillRect(centerX - glassRadius, centerY - glassRadius, glassRadius * 2, glassRadius * 2);
-        }
         cctx.restore();
       }
-      cctx.stroke();// 绘制路径
+      if (useFrostedGlass) {
+        // 柔和悬浮阴影：只保留玻璃外侧投影，避免内部被阴影压暗
+        if (shadowPath) {
+          cctx.save();
+          const outsideClip = new Path2D();
+          outsideClip.rect(0, 0, windowWidth, windowHeight);
+          outsideClip.addPath(shadowPath);
+          cctx.clip(outsideClip, 'evenodd');
+          cctx.shadowColor = `rgba(0, 0, 0, ${alpha * 0.8})`;
+          cctx.shadowBlur = 32;
+          cctx.shadowOffsetX = 0;
+          cctx.shadowOffsetY = 10;
+          cctx.fillStyle = `rgba(0, 0, 0, ${alpha * 0.45})`;
+          cctx.fill(shadowPath);
+          cctx.restore();
+        }
+
+        // 玻璃内缘高光：左上亮、右下暗，向内柔和过渡
+        cctx.save();
+        cctx.clip();
+        cctx.shadowColor = 'transparent';
+        cctx.shadowBlur = 0;
+        cctx.shadowOffsetX = 0;
+        cctx.shadowOffsetY = 0;
+        const innerRimGradient = cctx.createLinearGradient(
+          centerX - baseRadius,
+          centerY - baseRadius,
+          centerX + baseRadius,
+          centerY + baseRadius
+        );
+        innerRimGradient.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.35})`);
+        innerRimGradient.addColorStop(0.4, `rgba(255, 255, 255, ${alpha * 0.1})`);
+        innerRimGradient.addColorStop(0.75, `rgba(255, 255, 255, ${alpha * 0.03})`);
+        innerRimGradient.addColorStop(1, `rgba(255, 255, 255, ${alpha * 0.12})`);
+        cctx.strokeStyle = innerRimGradient;
+        cctx.lineWidth = 5;
+        cctx.stroke();
+        cctx.restore();
+
+        // 极细玻璃边缘，只保留轻微轮廓
+        cctx.save();
+        const edgeGradient = cctx.createLinearGradient(
+          centerX - baseRadius,
+          centerY - baseRadius,
+          centerX + baseRadius,
+          centerY + baseRadius
+        );
+        edgeGradient.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.25})`);
+        edgeGradient.addColorStop(0.4, `rgba(255, 255, 255, ${alpha * 0.06})`);
+        edgeGradient.addColorStop(0.75, `rgba(255, 255, 255, ${alpha * 0.1})`);
+        edgeGradient.addColorStop(1, `rgba(255, 255, 255, ${alpha * 0.16})`);
+        cctx.strokeStyle = edgeGradient;
+        cctx.lineWidth = 0.9;
+        cctx.stroke();
+        cctx.restore();
+      } else {
+        cctx.stroke();// 绘制路径
+      }
     }
     if(!playing.value){
       // 检查 currentData 是否全部为 0
@@ -468,6 +560,27 @@ function drawCircleInit(){
     } else if(alpha < 1 && playing.value) {
       // 有声音时恢复透明度
       alpha = Math.min(alpha + alphaDecreaseSpeed / fpsLimit.value, 1);
+    }
+    if (glassEl) {
+      if (useFrostedGlass && alpha > 0) {
+        if (useGlassPath && glassPath && glassPath !== lastGlassPath) {
+          const clipValue = `path("${glassPath}")`;
+          glassEl.style.clipPath = clipValue;
+          glassEl.style.webkitClipPath = clipValue;
+          lastGlassPath = glassPath;
+        }
+        if (lastGlassPath) {
+          glassEl.style.display = 'block';
+          if (lastGlassOpacity < 0 || Math.abs(alpha - lastGlassOpacity) >= 0.01 || (alpha === 1 && lastGlassOpacity !== 1)) {
+            glassEl.style.opacity = alpha.toFixed(3);
+            lastGlassOpacity = alpha;
+          }
+        }
+      } else if (glassEl.style.display !== 'none') {
+        glassEl.style.display = 'none';
+        lastGlassPath = '';
+        lastGlassOpacity = -1;
+      }
     }
     if(playing.value || (enableCircle.value && alpha > 0)){
       circleAniId = requestAnimationFrame(drawCircle);
@@ -521,6 +634,10 @@ function destroyCircle(){
     cancelAnimationFrame(circleAniId);
     circleAniId = '';
     cctx.clearRect(0,0,windowWidth,windowHeight);
+  }
+  const glassEl = document.getElementById('circle-glass');
+  if(glassEl){
+    glassEl.style.display = 'none';
   }
 }
 defineExpose({

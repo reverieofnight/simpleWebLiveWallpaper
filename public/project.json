@@ -16,6 +16,7 @@
 				"ui_circleFillEffect" : "circle fill effect",
 				"ui_circleFillEffect_none" : "none",
 				"ui_circleFillEffect_semiTransparent" : "semi-transparent",
+				"ui_circleFillEffect_frosted" : "frosted glass",
 				"ui_enableBar" : "enable Bar",
 				"ui_enableCircle" : "enable Circle",
 				"ui_fadeAnimation" : "fade",
@@ -73,6 +74,7 @@
 				"ui_circleFillEffect" : "圆形频谱填充效果",
 				"ui_circleFillEffect_none" : "无",
 				"ui_circleFillEffect_semiTransparent" : "半透明",
+				"ui_circleFillEffect_frosted" : "毛玻璃",
 				"ui_enableBar" : "开启条形可视化",
 				"ui_enableCircle" : "开启圆形可视化",
 				"ui_fadeAnimation" : "渐入",
@@ -211,12 +213,16 @@
 					{
 						"label" : "ui_circleFillEffect_semiTransparent",
 						"value" : "semiTransparent"
+					},
+					{
+						"label" : "ui_circleFillEffect_frosted",
+						"value" : "frosted"
 					}
 				],
 				"order" : 121,
 				"text" : "ui_circleFillEffect",
 				"type" : "combo",
-				"value" : "semiTransparent"
+				"value" : "frosted"
 			},
 			"fileDirectory" : 
 			{

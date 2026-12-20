@@ -2,6 +2,7 @@
   <div class="view-container">
     <clockModule ref="clockModuleRef" :base="clockBaseWidth" :style="{transform:'translate3d(-50%,-'+ clockBaseWidth * 6 + 'px,0)'}" />
     <backgroundModule ref="backgroundModuleRef" />
+    <div id="circle-glass" class="circle-glass-layer"></div>
     <audioVisualizerModule ref="audioVisualizerModuleRef" />
     <weatherModule ref="weatherModuleRef" />
     <div class="control-panel" >
@@ -219,7 +220,7 @@ onMounted(() => {
     store.visSet.audioVisualizer = true;
     store.visSet.enableBar = true;
     store.visSet.enableCircle = true;
-    store.visSet.circleFillEffect = 'semiTransparent';
+    store.visSet.circleFillEffect = 'frosted';
     store.visSet.showFPS = true;
     audioVisualizerModuleRef.value.init();
     //设置fps
@@ -262,6 +263,18 @@ function handleUpdateWeather(){
     position: absolute;
     z-index: 0;
     transform: translate3d(0,0,0);
+  }
+  .circle-glass-layer{
+    position: absolute;
+    z-index: 0;
+    display: none;
+    pointer-events: none;
+    overflow: hidden;
+    background-image:
+      radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), transparent 55%),
+      linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.11) 100%);
+    backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
+    -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
   }
   .clock-layer{
     z-index: 1;
