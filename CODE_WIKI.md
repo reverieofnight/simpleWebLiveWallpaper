@@ -118,7 +118,7 @@ App.vue（更新 store，调用模块 init/destroy）
 
 ### 5.1 背景模块（核心）
 
-**文件**: [src/modules/background/index.vue](file:///c:/Users/YangHai/Desktop/桌面文件/Code/simpleWebLiveWallpaper/src/modules/background/index.vue)
+**文件**: [src/modules/background/index.vue](file:///d:/Code/simpleWebLiveWallpaper/src/modules/background/index.vue)
 
 背景模块是整个壁纸最复杂的部分，承担三类渲染 + 在线壁纸的获取、缓存、状态管理。
 
@@ -248,7 +248,7 @@ https://wp.upx8.com/api.php?
 
 ### 5.2 时钟模块
 
-**文件**: [src/modules/clock/index.vue](file:///c:/Users/YangHai/Desktop/桌面文件/Code/simpleWebLiveWallpaper/src/modules/clock/index.vue)
+**文件**: [src/modules/clock/index.vue](file:///d:/Code/simpleWebLiveWallpaper/src/modules/clock/index.vue)
 
 - 大字体数字时钟，显示时:分:秒、日期、星期
 - 使用自定义字体 `digital.ttf`，冒号每秒闪烁
@@ -257,7 +257,7 @@ https://wp.upx8.com/api.php?
 
 ### 5.3 天气模块
 
-**文件**: [src/modules/weather/index.vue](file:///c:/Users/YangHai/Desktop/桌面文件/Code/simpleWebLiveWallpaper/src/modules/weather/index.vue)
+**文件**: [src/modules/weather/index.vue](file:///d:/Code/simpleWebLiveWallpaper/src/modules/weather/index.vue)
 
 - 通过**高德地图 Web 服务 API**（需用户自备 Key）获取实时天气，显示温度、湿度、天气图标
 - 城市通过 adcode 指定（`weatherSet.cityCode`），`assets/adCodeMap.js` 提供城市名 → adcode 映射
@@ -266,7 +266,7 @@ https://wp.upx8.com/api.php?
 
 ### 5.4 音频可视化模块
 
-**文件**: [src/modules/audioVisualizer/index.vue](file:///c:/Users/YangHai/Desktop/桌面文件/Code/simpleWebLiveWallpaper/src/modules/audioVisualizer/index.vue)
+**文件**: [src/modules/audioVisualizer/index.vue](file:///d:/Code/simpleWebLiveWallpaper/src/modules/audioVisualizer/index.vue)
 
 - 读取 Wallpaper Engine 音频频谱数据，驱动**条形**（enableBar）与**圆形**（enableCircle）可视化
 - 可显示 FPS（showFPS）
@@ -278,7 +278,7 @@ https://wp.upx8.com/api.php?
 
 ### 6.1 Pinia 全局状态
 
-**文件**: [src/pinia/index.js](file:///c:/Users/YangHai/Desktop/桌面文件/Code/simpleWebLiveWallpaper/src/pinia/index.js)
+**文件**: [src/pinia/index.js](file:///d:/Code/simpleWebLiveWallpaper/src/pinia/index.js)
 
 | Store | 字段 | 说明 |
 |-------|------|------|
@@ -298,7 +298,7 @@ https://wp.upx8.com/api.php?
 
 ### 6.2 Mitt 事件总线
 
-**文件**: [src/utils/mitt.js](file:///c:/Users/YangHai/Desktop/桌面文件/Code/simpleWebLiveWallpaper/src/utils/mitt.js)
+**文件**: [src/utils/mitt.js](file:///d:/Code/simpleWebLiveWallpaper/src/utils/mitt.js)
 
 - 模块间解耦通信；目前主要用于 `windowResize` 事件广播
 
