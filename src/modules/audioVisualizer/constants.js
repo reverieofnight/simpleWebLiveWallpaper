@@ -1,7 +1,7 @@
 // 频谱可视化相关常量
 export const BAR_COUNT = 128;
 export const SOURCE_BINS = 64;
-export const BAR_GAP = 2;
+export const BAR_GAP = 4;
 // 基础半径比例（相对于窗口短边）
 export const BASE_RADIUS_RATIO = 0.25;
 // 音频数据对半径偏移量的最大影响
