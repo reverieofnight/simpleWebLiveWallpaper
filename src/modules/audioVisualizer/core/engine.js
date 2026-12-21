@@ -127,6 +127,7 @@ export function createEngine({ getFpsLimit, isActive, onFrame }) {
     stop,
     reset,
     feedAudio,
+    getData: () => currentData,
     isPlaying: () => playing,
     isRunning: () => running,
   };

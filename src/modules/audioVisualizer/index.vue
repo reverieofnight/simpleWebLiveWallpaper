@@ -1,5 +1,6 @@
 <template>
   <div class="audio-visualizer-layer">
+    <canvas id="shadow-canvas" ref="shadowCanvasRef"></canvas>
     <canvas id="circle-canvas" ref="circleCanvasRef"></canvas>
     <canvas id="bar-canvas" ref="barCanvasRef"></canvas>
     <div ref="fpsEl" class="fps-display"></div>
@@ -15,6 +16,7 @@ import { createAudioSource } from './core/audioSource';
 import { createEngine } from './core/engine';
 import { createBarRenderer } from './render/barRenderer';
 import { createCircleRenderer } from './render/circleRenderer';
+import { createShadowRenderer } from './render/shadowRenderer';
 
 const store = useStore();
 const fpsLimit = computed(() => store.fpsLimit);
@@ -30,15 +32,20 @@ const showFPS = computed(() => store.visSet.showFPS);
 
 const circleCanvasRef = ref(null);
 const barCanvasRef = ref(null);
+const shadowCanvasRef = ref(null);
 const fpsEl = ref(null);
 
 let initTimer = null;
 let resizeHandler = null;
 let bctx = null;
 let cctx = null;
+let sctx = null;
 let engine = null;
 let barRenderer = null;
 let circleRenderer = null;
+let shadowRenderer = null;
+let shadowRafId = 0;
+let shadowDirty = false;
 let audioSource = null;
 let lastFpsText = '';
 
@@ -96,10 +103,41 @@ function setupCircleCanvasSize(canvas, ctx) {
 
 function handleWindowResize() {
   updateViewport();
+  setupCanvasSize(shadowCanvasRef.value, sctx);
   setupBarCanvasSize(barCanvasRef.value, bctx);
   setupCircleCanvasSize(circleCanvasRef.value, cctx);
+  shadowRenderer?.setLayout(viewport);
   barRenderer?.setLayout(viewport);
   circleRenderer?.setLayout(viewport);
+}
+
+// 独立 rAF 循环绘制阴影层
+function shadowLoop() {
+  shadowRafId = requestAnimationFrame(shadowLoop);
+  if (!shadowRenderer || !engine) return;
+  const barOn = enableBar.value && barShadow.value && barFillEffect.value !== 'none';
+  const circleOn = enableCircle.value && circleShadow.value && circleFillEffect.value !== 'none';
+  if (!barOn && !circleOn) {
+    if (shadowDirty) {
+      shadowRenderer.clear();
+      shadowDirty = false;
+    }
+    return;
+  }
+  shadowRenderer.render(engine.getData(), { barShadow: barOn, circleShadow: circleOn });
+  shadowDirty = true;
+}
+
+function startShadowLoop() {
+  if (shadowRafId) return;
+  shadowRafId = requestAnimationFrame(shadowLoop);
+}
+
+function stopShadowLoop() {
+  if (shadowRafId) {
+    cancelAnimationFrame(shadowRafId);
+    shadowRafId = 0;
+  }
 }
 
 function updateFpsDisplay(fps) {
@@ -123,6 +161,7 @@ function init() {
     barRenderer?.reset();
     circleRenderer?.reset();
     audioSource?.start();
+    startShadowLoop();
     if (resizeHandler) {
       emitter.off('windowResize', resizeHandler);
       resizeHandler = null;
@@ -141,6 +180,9 @@ function destroy() {
   audioSource?.stop();
   engine?.stop();
   engine?.reset();
+  stopShadowLoop();
+  shadowRenderer?.clear();
+  shadowDirty = false;
   barRenderer?.reset();
   circleRenderer?.reset();
   if (resizeHandler) {
@@ -152,27 +194,33 @@ function destroy() {
 onMounted(() => {
   const barCanvas = barCanvasRef.value;
   const circleCanvas = circleCanvasRef.value;
+  const shadowCanvas = shadowCanvasRef.value;
   bctx = barCanvas.getContext('2d');
   cctx = circleCanvas.getContext('2d');
+  sctx = shadowCanvas.getContext('2d');
   updateViewport();
+  setupCanvasSize(shadowCanvas, sctx);
   setupBarCanvasSize(barCanvas, bctx);
   setupCircleCanvasSize(circleCanvas, cctx);
+  shadowRenderer = createShadowRenderer({ ctx: sctx });
   barRenderer = createBarRenderer({
     ctx: bctx,
     glassEl: document.getElementById('bar-glass'),
     getFillEffect: () => barFillEffect.value,
     getSemiOpacity: () => barSemiOpacity.value / 100,
-    getShadowEnabled: () => barShadow.value,
+    getShadowEnabled: () => false,
   });
   circleRenderer = createCircleRenderer({
     ctx: cctx,
     glassEl: document.getElementById('circle-glass'),
     getFillEffect: () => circleFillEffect.value,
     getSemiOpacity: () => circleSemiOpacity.value / 100,
-    getShadowEnabled: () => circleShadow.value,
+    getShadowEnabled: () => false,
   });
+  shadowRenderer.setLayout(viewport);
   barRenderer.setLayout(viewport);
   circleRenderer.setLayout(viewport);
+  startShadowLoop();
   engine = createEngine({
     getFpsLimit: () => fpsLimit.value,
     isActive: () => enableBar.value || enableCircle.value,
@@ -240,6 +288,12 @@ defineExpose({
 </script>
 
 <style lang="less" scoped>
+#shadow-canvas{
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+}
 #bar-canvas{
   position: absolute;
   left: 0;
