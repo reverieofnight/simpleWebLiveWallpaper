@@ -316,7 +316,7 @@
 			{
 				"condition" : "audioVisualizer.value == true",
 				"index" : 20,
-				"order" : 120,
+				"order" : 122,
 				"text" : "ui_showFPS",
 				"type" : "bool",
 				"value" : false
