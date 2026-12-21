@@ -46,6 +46,7 @@ let lives = reactive({
   humidity_float:'',
 })
 let timer = '';
+let messageTimer = '';
 const refreshInterval = 10 * 60 * 1000;
 const message = reactive({
   value:'天气数据已更新',
@@ -83,18 +84,26 @@ function getWeather(){
     axios({
       url:'https://restapi.amap.com/v3/weather/weatherInfo',
       method:'get',
-      params:data
+      params:data,
+      timeout:8000
     }).then((res) => {
-      if(res.status === 200 && res.data && res.data.lives && res.data.lives[0]){
+      if(res.status === 200 && res.data && res.data.status === '1' && res.data.lives && res.data.lives[0]){
         let data = res.data.lives[0];
         console.log('实时天气',data);
         setWeatherData(data);
         localStorage.setItem('lives',JSON.stringify(data));
+      } else {
+        console.log('天气获取失败',res.data);
+        if(!getOfflineWeather()){
+          showMessage('天气获取失败');
+        }
       }
     })
     .catch((err) => {
       console.log('err',err);
-      getOfflineWeather();
+      if(!getOfflineWeather()){
+        showMessage('天气获取失败');
+      }
     })
     .finally(() => {
       
@@ -102,6 +111,9 @@ function getWeather(){
   })
   .catch((err) => {
     console.log(err);
+    if(!getOfflineWeather()){
+      showMessage('天气获取失败');
+    }
   })
 }
 function waitCityCode(){
@@ -114,17 +126,24 @@ function waitCityCode(){
       axios({
         url:'https://restapi.amap.com/v3/ip',
         method:'get',
-        params:data
+        params:data,
+        timeout:8000
       })
       .then((res) => {
-        if(res.status === 200 && res.data.adcode){
+        if(res.status === 200 && res.data && res.data.status === '1' && res.data.adcode){
           console.log('ip定位结果',res.data);
-          store.weatherSet.cityCode = adCodeMap[res.data.city];
+          let adcode = adCodeMap[res.data.city];
+          if(!adcode){
+            reject('ip定位城市编码匹配失败');
+            return;
+          }
+          store.weatherSet.cityCode = adcode;
           resolve();
+        } else {
+          reject('ip定位失败');
         }
       })
       .catch((err) => {
-        getOfflineWeather();
         reject('ip定位失败');
       })
     } else {
@@ -132,20 +151,26 @@ function waitCityCode(){
     }
   })
 }
-//获取离线数据
+//获取离线数据，返回是否成功使用缓存
 function getOfflineWeather(){
-  let tempLives = JSON.parse(localStorage.getItem('lives'))
-  if(tempLives && tempLives.reporttime){
-    let now = dayjs().valueOf();
-    let old = dayjs(tempLives.reporttime).valueOf();
-    let dt = now - old;
-    if(dt <= 1 * 60 * 60 * 1000){
-      setWeatherData(tempLives);
-      console.log('离线天气',tempLives);
-    } else {
-      console.log('离线天气数据过时');
+  try {
+    let tempLives = JSON.parse(localStorage.getItem('lives'))
+    if(tempLives && tempLives.reporttime){
+      let now = dayjs().valueOf();
+      let old = dayjs(tempLives.reporttime).valueOf();
+      let dt = now - old;
+      if(dt <= 1 * 60 * 60 * 1000){
+        setWeatherData(tempLives);
+        console.log('离线天气',tempLives);
+        return true;
+      } else {
+        console.log('离线天气数据过时');
+      }
     }
+  } catch (err) {
+    console.log('离线天气数据解析失败',err);
   }
+  return false;
 }
 //设置天气并且判断是否开启特效
 function setWeatherData(data){
@@ -167,13 +192,17 @@ function setWeatherData(data){
       stopWeatherEffect();
     }
   }
-  //显示天气数据更新提示
-  function showMessage(){
-    message.opacity = 1;
-    setTimeout(() => {
-      message.opacity = 0;
-    },5000)
+}
+//显示天气提示
+function showMessage(text = '天气数据已更新'){
+  message.value = text;
+  message.opacity = 1;
+  if(messageTimer){
+    clearTimeout(messageTimer);
   }
+  messageTimer = setTimeout(() => {
+    message.opacity = 0;
+  },5000)
 }
 //计算是否舒适
 function calcComfort(humidity){
@@ -387,9 +416,19 @@ function drawWeatherEffect(now){
 
 function destroy(){
   //清除定时器
+  if(initTimer){
+    clearTimeout(initTimer);
+    initTimer = '';
+  }
   if(timer){
     clearInterval(timer);
+    timer = '';
   }
+  if(messageTimer){
+    clearTimeout(messageTimer);
+    messageTimer = '';
+  }
+  message.opacity = 0;
   //结束天气特效
   stopWeatherEffect();
   //隐藏天气层
@@ -397,7 +436,7 @@ function destroy(){
     lives.adcode = '';
     setTimeout(() => {
       //清除数据
-      for(let key in lives.value){
+      for(let key in lives){
         lives[key] = '';
       }
     }, 1000);

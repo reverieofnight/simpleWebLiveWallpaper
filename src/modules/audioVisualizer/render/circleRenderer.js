@@ -1,4 +1,4 @@
-import { BAR_COUNT, BASE_RADIUS_RATIO, RADIUS_AMPLITUDE, ALPHA_FADE_SPEED } from '../constants';
+import { BAR_COUNT, BASE_RADIUS_RATIO, RADIUS_AMPLITUDE_RATIO, ALPHA_FADE_SPEED } from '../constants';
 import { createGlassLayer, supportsFrostedGlass } from './glassLayer';
 
 const formatCoord = (value) => Math.round(value * 100) / 100;
@@ -24,6 +24,7 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
   let centerY = 0;
   let baseRadius = 0;
   let maxRadius = 0;
+  let amplitude = 0;
   let glassLeft = 0;
   let glassTop = 0;
   let clearRadius = 0;
@@ -37,7 +38,9 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
     // 圆形画布为短边方形，峰值不能超过其内切圆（半径 = 短边 / 2）
     maxRadius = Math.min(width, height) / 2;
     baseRadius = Math.min(width, height) * BASE_RADIUS_RATIO;
-    const glassMaxRadius = Math.min(baseRadius + RADIUS_AMPLITUDE, maxRadius);
+    // 振幅随短边等比缩放，保持各分辨率下视觉比例一致
+    amplitude = Math.min(Math.min(width, height) * RADIUS_AMPLITUDE_RATIO, maxRadius - baseRadius);
+    const glassMaxRadius = maxRadius;
     glassLeft = centerX - glassMaxRadius;
     glassTop = centerY - glassMaxRadius;
     clearRadius = glassMaxRadius + CLEAR_PADDING;
@@ -70,7 +73,7 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
     ctx.clearRect(centerX - clearRadius, centerY - clearRadius, clearRadius * 2, clearRadius * 2);
     // 先计算所有点坐标
     for (let i = 0; i < BAR_COUNT; i++) {
-      const radius = Math.min(baseRadius + data[i] * RADIUS_AMPLITUDE, maxRadius);
+      const radius = Math.min(baseRadius + data[i] * amplitude, maxRadius);
       pointX[i] = centerX + radius * cosCache[i];
       pointY[i] = centerY + radius * sinCache[i];
     }
@@ -144,6 +147,24 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
       ctx.fill();
     }
     ctx.restore();
+
+    if (useFrosted && alpha > 0) {
+      // 沿左上到右下方向绘制细高光描边，亮边集中在左上区域
+      const edgeGrad = ctx.createLinearGradient(
+        centerX - maxRadius, centerY - maxRadius,
+        centerX + maxRadius, centerY + maxRadius
+      );
+      edgeGrad.addColorStop(0, 'rgba(255,255,255,0.6)');
+      edgeGrad.addColorStop(0.35, 'rgba(255,255,255,0.25)');
+      edgeGrad.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+      edgeGrad.addColorStop(0.6, 'rgba(255,255,255,0)');
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = edgeGrad;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (glassEl) {
       if (useFrosted && alpha > 0) {

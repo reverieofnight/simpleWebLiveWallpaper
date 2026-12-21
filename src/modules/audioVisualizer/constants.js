@@ -4,8 +4,8 @@ export const SOURCE_BINS = 64;
 export const BAR_GAP = 4;
 // 基础半径比例（相对于窗口短边）
 export const BASE_RADIUS_RATIO = 0.25;
-// 音频数据对半径偏移量的最大影响
-export const RADIUS_AMPLITUDE = 150;
+// 振幅比例（相对于窗口短边）
+export const RADIUS_AMPLITUDE_RATIO = 0.15;
 // 数据平滑速率（每秒逼近目标值的比例）
 export const SMOOTH_RATE = 30;
 export const WAVE_SMOOTH_RATE = 4;

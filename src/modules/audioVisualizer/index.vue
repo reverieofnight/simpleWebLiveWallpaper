@@ -13,13 +13,19 @@
 import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue';
 import { useStore } from '@/pinia';
 import emitter from '@/utils/mitt';
-import { MAX_DPR } from './constants';
+import { MAX_DPR, BAR_COUNT } from './constants';
 import { createAudioSource } from './core/audioSource';
 import { createEngine } from './core/engine';
 import { createBarRenderer } from './render/barRenderer';
 import { createWaveRenderer } from './render/waveRenderer';
+import { createSoundWaveRenderer } from './render/soundWaveRenderer';
 import { createCircleRenderer } from './render/circleRenderer';
 import { createShadowRenderer } from './render/shadowRenderer';
+
+// 临时预览开关：底部条形全部置顶、中心圆静止在最低处
+const DEBUG_FORCE_PREVIEW = false;
+const forcedMaxData = new Float32Array(BAR_COUNT).fill(1);
+const forcedZeroData = new Float32Array(BAR_COUNT).fill(0);
 
 const store = useStore();
 const fpsLimit = computed(() => store.fpsLimit);
@@ -47,11 +53,9 @@ let sctx = null;
 let engine = null;
 let barRenderer = null;
 let waveRenderer = null;
+let soundWaveRenderer = null;
 let circleRenderer = null;
 let shadowRenderer = null;
-let shadowRafId = 0;
-let shadowDirty = false;
-let shadowLastTime = 0;
 let audioSource = null;
 let lastFpsText = '';
 
@@ -115,56 +119,30 @@ function handleWindowResize() {
   shadowRenderer?.setLayout(viewport);
   barRenderer?.setLayout(viewport);
   waveRenderer?.setLayout(viewport);
+  soundWaveRenderer?.setLayout(viewport);
   circleRenderer?.setLayout(viewport);
 }
 
-// 独立 rAF 循环绘制阴影层
-function shadowLoop(nowMs) {
-  shadowRafId = requestAnimationFrame(shadowLoop);
-  if (!shadowRenderer || !engine) return;
-  const now = nowMs / 1000;
-  const dt = shadowLastTime ? Math.min(now - shadowLastTime, 1) : 0;
-  shadowLastTime = now;
+// 阴影与主频谱在同一帧使用同一份数据绘制，避免独立循环造成轮廓错位拖影
+function renderShadow(data, circleData, waveData, playing, dt) {
   const barOn = enableBar.value && bottomStyle.value === 'bar' && barShadow.value;
+  const soundWaveOn = enableBar.value && bottomStyle.value === 'soundWave' && barShadow.value;
   const waveOn = enableBar.value && bottomStyle.value === 'wave' && barShadow.value;
   const circleOn = enableCircle.value && circleShadow.value;
-  if (!barOn && !waveOn && !circleOn) {
-    if (shadowDirty || shadowRenderer.isAnimating()) {
-      shadowRenderer.clear();
-      shadowDirty = false;
-    }
+  if (!barOn && !soundWaveOn && !waveOn && !circleOn) {
+    if (shadowRenderer.isAnimating()) shadowRenderer.clear();
     return;
   }
-  const playing = engine.isPlaying();
-  // 停止播放后继续出帧，直到阴影透明度淡出到 0
-  if (!playing && !shadowRenderer.isAnimating()) {
-    if (shadowDirty) {
-      shadowRenderer.clear();
-      shadowDirty = false;
-    }
-    return;
-  }
-  shadowRenderer.render(engine.getData(), {
+  shadowRenderer.render(data, {
     barShadow: barOn,
+    soundWaveShadow: soundWaveOn,
     waveShadow: waveOn,
     circleShadow: circleOn,
-    waveData: engine.getWaveData(),
+    waveData,
+    circleData,
     playing,
     dt,
   });
-  shadowDirty = true;
-}
-
-function startShadowLoop() {
-  if (shadowRafId) return;
-  shadowRafId = requestAnimationFrame(shadowLoop);
-}
-
-function stopShadowLoop() {
-  if (shadowRafId) {
-    cancelAnimationFrame(shadowRafId);
-    shadowRafId = 0;
-  }
 }
 
 function updateFpsDisplay(fps) {
@@ -187,9 +165,9 @@ function init() {
     engine?.reset();
     barRenderer?.reset();
     waveRenderer?.reset();
+    soundWaveRenderer?.reset();
     circleRenderer?.reset();
     audioSource?.start();
-    startShadowLoop();
     if (resizeHandler) {
       emitter.off('windowResize', resizeHandler);
       resizeHandler = null;
@@ -208,11 +186,10 @@ function destroy() {
   audioSource?.stop();
   engine?.stop();
   engine?.reset();
-  stopShadowLoop();
   shadowRenderer?.clear();
-  shadowDirty = false;
   barRenderer?.reset();
   waveRenderer?.reset();
+  soundWaveRenderer?.reset();
   circleRenderer?.reset();
   if (resizeHandler) {
     emitter.off('windowResize', resizeHandler);
@@ -245,6 +222,12 @@ onMounted(() => {
     getFillEffect: () => barFillEffect.value,
     getSemiOpacity: () => barSemiOpacity.value / 100,
   });
+  soundWaveRenderer = createSoundWaveRenderer({
+    ctx: bctx,
+    glassEl: document.getElementById('bar-glass'),
+    getFillEffect: () => barFillEffect.value,
+    getSemiOpacity: () => barSemiOpacity.value / 100,
+  });
   circleRenderer = createCircleRenderer({
     ctx: cctx,
     glassEl: document.getElementById('circle-glass'),
@@ -255,19 +238,29 @@ onMounted(() => {
   shadowRenderer.setLayout(viewport);
   barRenderer.setLayout(viewport);
   waveRenderer.setLayout(viewport);
+  soundWaveRenderer.setLayout(viewport);
   circleRenderer.setLayout(viewport);
-  startShadowLoop();
   engine = createEngine({
     getFpsLimit: () => fpsLimit.value,
     isActive: () => enableBar.value || enableCircle.value,
-    keepAlive: () => !!(enableCircle.value && circleRenderer && circleRenderer.isAnimating()),
+    keepAlive: () => !!(
+      DEBUG_FORCE_PREVIEW ||
+      (enableCircle.value && circleRenderer && circleRenderer.isAnimating()) ||
+      (shadowRenderer && shadowRenderer.isAnimating())
+    ),
     onFrame: ({ dt, data, waveData, playing, fps }) => {
-      if (enableBar.value && bottomStyle.value === 'wave') waveRenderer.render(waveData, playing, dt);
-      else if (enableBar.value) barRenderer.render(data, playing);
-      if (enableCircle.value) circleRenderer.render(data, playing, dt);
+      const renderPlaying = playing || DEBUG_FORCE_PREVIEW;
+      const barData = DEBUG_FORCE_PREVIEW ? forcedMaxData : data;
+      const circleData = DEBUG_FORCE_PREVIEW ? forcedZeroData : data;
+      if (enableBar.value && bottomStyle.value === 'soundWave') soundWaveRenderer.render(barData, renderPlaying);
+      else if (enableBar.value && bottomStyle.value === 'wave') waveRenderer.render(waveData, renderPlaying, dt);
+      else if (enableBar.value) barRenderer.render(barData, renderPlaying);
+      if (enableCircle.value) circleRenderer.render(circleData, renderPlaying, dt);
+      renderShadow(barData, circleData, waveData, renderPlaying, dt);
       if (showFPS.value) updateFpsDisplay(fps);
     },
   });
+  if (DEBUG_FORCE_PREVIEW) engine.start();
   audioSource = createAudioSource({
     onAudio: (audioArray) => engine.feedAudio(audioArray),
   });
@@ -295,6 +288,7 @@ watch(enableBar, (val) => {
   if (!val) {
     barRenderer?.clear();
     waveRenderer?.clear();
+    soundWaveRenderer?.clear();
     return;
   }
   if (engine?.isPlaying()) {
@@ -305,6 +299,7 @@ watch(enableBar, (val) => {
 watch(bottomStyle, () => {
   barRenderer?.clear();
   waveRenderer?.clear();
+  soundWaveRenderer?.clear();
   if (engine?.isPlaying()) {
     engine.start();
   }
@@ -342,13 +337,28 @@ defineExpose({
   display: none;
   pointer-events: none;
   overflow: hidden;
+  backdrop-filter: blur(10px) saturate(150%) brightness(1.05);
+  -webkit-backdrop-filter: blur(10px) saturate(150%) brightness(1.05);
+}
+.circle-glass-layer{
+  z-index: 4;
   background-image:
-    radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), transparent 55%),
-    linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.11) 100%);
-  backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
-  -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
+    radial-gradient(
+      ellipse 70.71% 70.71% at 14.645% 14.645%,
+      rgba(255,255,255,0.6) 0%,
+      rgba(255,255,255,0.25) 15%,
+      rgba(255,255,255,0.06) 45%,
+      transparent 100%
+    );
+  backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
+  -webkit-backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
 }
 .bar-glass-layer{
+  z-index: 2;
+  background-image:
+    linear-gradient(180deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.1) 40%, rgba(255,255,255,0.04) 100%);
+  backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
+  -webkit-backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
   left: 0;
   top: 0;
   width: 100%;
@@ -364,19 +374,19 @@ defineExpose({
   position: absolute;
   left: 0;
   bottom: 0;
-  z-index: 2;
+  z-index: 3;
 }
 #circle-canvas{
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 3;
+  z-index: 5;
 }
 .fps-display{
   position: absolute;
   left: 100px;
   top: 82px;
-  z-index: 4;
+  z-index: 6;
   font: 20px Arial;
   color: rgba(255,255,255,0.75);
   text-shadow: 0 0 3px rgba(0,0,0,0.5);
