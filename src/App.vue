@@ -177,6 +177,22 @@ onMounted(() => {
         if(properties.circleFillEffect){
           store.visSet.circleFillEffect = properties.circleFillEffect.value;
         }
+        //条形频谱半透明透明度
+        if(properties.barSemiOpacity){
+          store.visSet.barSemiOpacity = properties.barSemiOpacity.value;
+        }
+        //圆形频谱半透明透明度
+        if(properties.circleSemiOpacity){
+          store.visSet.circleSemiOpacity = properties.circleSemiOpacity.value;
+        }
+        //条形频谱阴影
+        if(properties.barShadow){
+          store.visSet.barShadow = properties.barShadow.value;
+        }
+        //圆形频谱阴影
+        if(properties.circleShadow){
+          store.visSet.circleShadow = properties.circleShadow.value;
+        }
         //显示FPS
         if(properties.showFPS){
           let showFPS = properties.showFPS.value;
@@ -226,7 +242,11 @@ onMounted(() => {
     store.visSet.enableBar = true;
     store.visSet.enableCircle = true;
     store.visSet.barFillEffect = 'semiTransparent';
+    store.visSet.barSemiOpacity = 40;
+    store.visSet.barShadow = false;
     store.visSet.circleFillEffect = 'frosted';
+    store.visSet.circleSemiOpacity = 20;
+    store.visSet.circleShadow = true;
     store.visSet.showFPS = true;
     audioVisualizerModuleRef.value.init();
     //设置fps

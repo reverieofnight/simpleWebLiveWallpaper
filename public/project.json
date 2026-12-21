@@ -13,14 +13,18 @@
 				"ui_backgroundType" : "background Type",
 				"ui_focusAnimation" : "focus",
 				"ui_cityCode" : "city Code",
-				"ui_circleFillEffect" : "circle fill effect",
+				"ui_circleFillEffect" : "circle spectrum style",
 				"ui_circleFillEffect_none" : "none",
 				"ui_circleFillEffect_semiTransparent" : "semi-transparent",
 				"ui_circleFillEffect_frosted" : "frosted glass",
-				"ui_barFillEffect" : "bar fill effect",
+				"ui_barFillEffect" : "bar spectrum style",
 				"ui_barFillEffect_none" : "none",
 				"ui_barFillEffect_semiTransparent" : "semi-transparent",
 				"ui_barFillEffect_frosted" : "frosted glass",
+				"ui_barSemiOpacity" : "bar spectrum opacity",
+				"ui_circleSemiOpacity" : "circle spectrum opacity",
+				"ui_barShadow" : "bar spectrum shadow",
+				"ui_circleShadow" : "circle spectrum shadow",
 				"ui_enableBar" : "enable Bar",
 				"ui_enableCircle" : "enable Circle",
 				"ui_fadeAnimation" : "fade",
@@ -75,14 +79,18 @@
 				"ui_backgroundType" : "背景类型",
 				"ui_focusAnimation" : "对焦",
 				"ui_cityCode" : "城市编码",
-				"ui_circleFillEffect" : "圆形频谱填充效果",
+				"ui_circleFillEffect" : "圆形频谱样式",
 				"ui_circleFillEffect_none" : "无",
 				"ui_circleFillEffect_semiTransparent" : "半透明",
 				"ui_circleFillEffect_frosted" : "毛玻璃",
-				"ui_barFillEffect" : "条形频谱填充效果",
+				"ui_barFillEffect" : "条形频谱样式",
 				"ui_barFillEffect_none" : "无",
 				"ui_barFillEffect_semiTransparent" : "半透明",
 				"ui_barFillEffect_frosted" : "毛玻璃",
+				"ui_barSemiOpacity" : "条形频谱透明度",
+				"ui_circleSemiOpacity" : "圆形频谱透明度",
+				"ui_barShadow" : "条形频谱阴影",
+				"ui_circleShadow" : "圆形频谱阴影",
 				"ui_enableBar" : "开启条形可视化",
 				"ui_enableCircle" : "开启圆形可视化",
 				"ui_fadeAnimation" : "渐入",
@@ -193,8 +201,8 @@
 			"enableBar" : 
 			{
 				"condition" : "audioVisualizer.value == true",
-				"index" : 18,
-				"order" : 118,
+				"index" : 19,
+				"order" : 122,
 				"text" : "ui_enableBar",
 				"type" : "bool",
 				"value" : true
@@ -202,8 +210,8 @@
 			"enableCircle" : 
 			{
 				"condition" : "audioVisualizer.value == true",
-				"index" : 19,
-				"order" : 119,
+				"index" : 18,
+				"order" : 118,
 				"text" : "ui_enableCircle",
 				"type" : "bool",
 				"value" : false
@@ -227,10 +235,31 @@
 						"value" : "frosted"
 					}
 				],
-				"order" : 120,
+				"order" : 123,
 				"text" : "ui_barFillEffect",
 				"type" : "combo",
 				"value" : "semiTransparent"
+			},
+			"barSemiOpacity" :
+			{
+				"condition" : "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value == \"semiTransparent\"",
+				"index" : 22,
+				"max" : 100,
+				"min" : 0,
+				"order" : 124,
+				"step" : 1,
+				"text" : "ui_barSemiOpacity",
+				"type" : "slider",
+				"value" : 40
+			},
+			"barShadow" :
+			{
+				"condition" : "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value != \"none\"",
+				"index" : 26,
+				"order" : 125,
+				"text" : "ui_barShadow",
+				"type" : "bool",
+				"value" : false
 			},
 			"circleFillEffect" :
 			{
@@ -251,10 +280,31 @@
 						"value" : "frosted"
 					}
 				],
-				"order" : 121,
+				"order" : 119,
 				"text" : "ui_circleFillEffect",
 				"type" : "combo",
 				"value" : "frosted"
+			},
+			"circleSemiOpacity" :
+			{
+				"condition" : "audioVisualizer.value == true && enableCircle.value == true && circleFillEffect.value == \"semiTransparent\"",
+				"index" : 23,
+				"max" : 100,
+				"min" : 0,
+				"order" : 120,
+				"step" : 1,
+				"text" : "ui_circleSemiOpacity",
+				"type" : "slider",
+				"value" : 20
+			},
+			"circleShadow" :
+			{
+				"condition" : "audioVisualizer.value == true && enableCircle.value == true && circleFillEffect.value != \"none\"",
+				"index" : 25,
+				"order" : 121,
+				"text" : "ui_circleShadow",
+				"type" : "bool",
+				"value" : true
 			},
 			"fileDirectory" : 
 			{
@@ -315,8 +365,8 @@
 			"showFPS" : 
 			{
 				"condition" : "audioVisualizer.value == true",
-				"index" : 20,
-				"order" : 122,
+				"index" : 24,
+				"order" : 126,
 				"text" : "ui_showFPS",
 				"type" : "bool",
 				"value" : false
