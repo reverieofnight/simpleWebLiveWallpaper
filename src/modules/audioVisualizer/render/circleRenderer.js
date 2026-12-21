@@ -119,11 +119,11 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
     if (useShadow) {
       // 直接在主画布绘制外侧阴影：先画阴影再擦除内部，避免离屏与合成开销
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-      ctx.shadowBlur = 20;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      ctx.shadowBlur = 25;
       ctx.shadowOffsetX = 5;
       ctx.shadowOffsetY = 5;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.fill(shadowPath);
       ctx.restore();
       ctx.save();

@@ -13,21 +13,23 @@
 				"ui_backgroundType" : "background Type",
 				"ui_focusAnimation" : "focus",
 				"ui_cityCode" : "city Code",
-				"ui_circleFillEffect" : "circle spectrum style",
+				"ui_circleFillEffect" : "center spectrum style",
 				"ui_circleFillEffect_none" : "none",
 				"ui_circleFillEffect_semiTransparent" : "semi-transparent",
 				"ui_circleFillEffect_frosted" : "frosted glass",
-				"ui_barFillEffect" : "bar spectrum style",
+				"ui_barFillEffect" : "bottom spectrum style",
 				"ui_barFillEffect_none" : "none",
 				"ui_barFillEffect_semiTransparent" : "semi-transparent",
 				"ui_barFillEffect_frosted" : "frosted glass",
-				"ui_barSemiOpacity" : "bar spectrum opacity",
-				"ui_circleSemiOpacity" : "circle spectrum opacity",
-				"ui_barShadow" : "bar spectrum shadow",
-				"ui_circleShadow" : "circle spectrum shadow",
-				"ui_enableBar" : "enable Bar",
-				"ui_enableWave" : "enable Wave Surfing",
-				"ui_enableCircle" : "enable Circle",
+				"ui_barSemiOpacity" : "bottom spectrum opacity",
+				"ui_circleSemiOpacity" : "center spectrum opacity",
+				"ui_barShadow" : "bottom spectrum shadow",
+				"ui_circleShadow" : "center spectrum shadow",
+				"ui_enableBar" : "enable Bottom Spectrum",
+				"ui_bottomStyle" : "bottom spectrum type",
+				"ui_bottomStyle_bar" : "bar",
+				"ui_bottomStyle_wave" : "wave surfing",
+				"ui_enableCircle" : "enable Center Spectrum",
 				"ui_fadeAnimation" : "fade",
 				"ui_fileDirectory" : "file Directory",
 				"ui_filePath" : "file Path",
@@ -80,21 +82,23 @@
 				"ui_backgroundType" : "背景类型",
 				"ui_focusAnimation" : "对焦",
 				"ui_cityCode" : "城市编码",
-				"ui_circleFillEffect" : "圆形频谱样式",
+				"ui_circleFillEffect" : "中心频谱样式",
 				"ui_circleFillEffect_none" : "无",
 				"ui_circleFillEffect_semiTransparent" : "半透明",
 				"ui_circleFillEffect_frosted" : "毛玻璃",
-				"ui_barFillEffect" : "条形频谱样式",
+				"ui_barFillEffect" : "底部频谱样式",
 				"ui_barFillEffect_none" : "无",
 				"ui_barFillEffect_semiTransparent" : "半透明",
 				"ui_barFillEffect_frosted" : "毛玻璃",
-				"ui_barSemiOpacity" : "条形频谱透明度",
-				"ui_circleSemiOpacity" : "圆形频谱透明度",
-				"ui_barShadow" : "条形频谱阴影",
-				"ui_circleShadow" : "圆形频谱阴影",
-				"ui_enableBar" : "开启条形可视化",
-				"ui_enableWave" : "开启音浪冲浪",
-				"ui_enableCircle" : "开启圆形可视化",
+				"ui_barSemiOpacity" : "底部频谱透明度",
+				"ui_circleSemiOpacity" : "中心频谱透明度",
+				"ui_barShadow" : "底部频谱阴影",
+				"ui_circleShadow" : "中心频谱阴影",
+				"ui_enableBar" : "开启底部频谱",
+				"ui_bottomStyle" : "底部频谱类型",
+				"ui_bottomStyle_bar" : "条形",
+				"ui_bottomStyle_wave" : "音浪冲浪",
+				"ui_enableCircle" : "开启中心频谱",
 				"ui_fadeAnimation" : "渐入",
 				"ui_fileDirectory" : "文件夹路径",
 				"ui_filePath" : "文件路径",
@@ -202,21 +206,32 @@
 			},
 			"enableBar" : 
 			{
-				"condition" : "audioVisualizer.value == true && enableWave.value != true",
+				"condition" : "audioVisualizer.value == true",
 				"index" : 19,
-				"order" : 123,
+				"order" : 122,
 				"text" : "ui_enableBar",
 				"type" : "bool",
 				"value" : true
 			},
-			"enableWave" :
+			"bottomStyle" :
 			{
-				"condition" : "audioVisualizer.value == true",
+				"condition" : "audioVisualizer.value == true && enableBar.value == true",
 				"index" : 27,
-				"order" : 122,
-				"text" : "ui_enableWave",
-				"type" : "bool",
-				"value" : false
+				"options" :
+				[
+					{
+						"label" : "ui_bottomStyle_bar",
+						"value" : "bar"
+					},
+					{
+						"label" : "ui_bottomStyle_wave",
+						"value" : "wave"
+					}
+				],
+				"order" : 123,
+				"text" : "ui_bottomStyle",
+				"type" : "combo",
+				"value" : "bar"
 			},
 			"enableCircle" : 
 			{
@@ -229,7 +244,7 @@
 			},
 			"barFillEffect" :
 			{
-				"condition" : "audioVisualizer.value == true && (enableBar.value == true || enableWave.value == true)",
+				"condition" : "audioVisualizer.value == true && enableBar.value == true",
 				"index" : 20,
 				"options" :
 				[
@@ -253,7 +268,7 @@
 			},
 			"barSemiOpacity" :
 			{
-				"condition" : "audioVisualizer.value == true && barFillEffect.value == \"semiTransparent\" && (enableBar.value == true || enableWave.value == true)",
+				"condition" : "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value == \"semiTransparent\"",
 				"index" : 22,
 				"max" : 100,
 				"min" : 0,
@@ -265,7 +280,7 @@
 			},
 			"barShadow" :
 			{
-				"condition" : "audioVisualizer.value == true && (enableBar.value == true || enableWave.value == true)",
+				"condition" : "audioVisualizer.value == true && enableBar.value == true",
 				"index" : 26,
 				"order" : 126,
 				"text" : "ui_barShadow",

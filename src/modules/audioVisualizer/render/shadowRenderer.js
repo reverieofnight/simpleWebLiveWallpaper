@@ -42,11 +42,11 @@ export function createShadowRenderer({ ctx }) {
   function drawBarShadow(data) {
     const maxHeight = height / 2;
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-    ctx.shadowBlur = 20;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 25;
     ctx.shadowOffsetX = 5;
     ctx.shadowOffsetY = 5;
-    ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * alpha})`;
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.5 * alpha})`;
     for (let i = 0; i < BAR_COUNT; i++) {
       const heightValue = Math.min(maxHeight * data[i], maxHeight);
       const x = (barWidth + BAR_GAP) * i;
@@ -103,11 +103,11 @@ export function createShadowRenderer({ ctx }) {
     }
     path.closePath();
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-    ctx.shadowBlur = 20;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 25;
     ctx.shadowOffsetX = 5;
     ctx.shadowOffsetY = 5;
-    ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * alpha})`;
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.5 * alpha})`;
     ctx.fill(path);
     ctx.restore();
     // 擦除内部填充，只保留外侧投影
@@ -151,11 +151,11 @@ export function createShadowRenderer({ ctx }) {
     path.lineTo(width, height);
     path.closePath();
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-    ctx.shadowBlur = 20;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 25;
     ctx.shadowOffsetX = 5;
     ctx.shadowOffsetY = 5;
-    ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * alpha})`;
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.5 * alpha})`;
     ctx.fill(path);
     ctx.restore();
     // 擦除内部填充，只保留外侧投影

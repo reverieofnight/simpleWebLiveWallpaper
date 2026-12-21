@@ -86,11 +86,11 @@ export function createBarRenderer({ ctx, glassEl, getFillEffect, getSemiOpacity,
   function drawShadow(bars, mergedPath) {
     // 逐条在主画布直接绘制阴影：每条模糊范围小，避免大面积离屏与合成开销
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-    ctx.shadowBlur = 20;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 25;
     ctx.shadowOffsetX = 5;
     ctx.shadowOffsetY = 5;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     for (let i = 0; i < bars.length; i++) {
       const bar = bars[i];
       const { x, top, w, h, r } = bar;
@@ -188,8 +188,8 @@ export function createBarRenderer({ ctx, glassEl, getFillEffect, getSemiOpacity,
       const semiAlpha = Math.min(Math.max(getSemiOpacity ? getSemiOpacity() : 0.4, 0), 1);
       ctx.save();
       if (getShadowEnabled && getShadowEnabled()) {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-        ctx.shadowBlur = 20;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+        ctx.shadowBlur = 25;
         ctx.shadowOffsetX = 5;
         ctx.shadowOffsetY = 5;
       }

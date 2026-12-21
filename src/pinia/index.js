@@ -28,7 +28,7 @@ const store = {
             visSet:{
                 audioVisualizer:false,
                 enableBar:false,
-                enableWave:false,
+                bottomStyle:'bar',
                 enableCircle:false,
                 barFillEffect:'semiTransparent',
                 barSemiOpacity:40,

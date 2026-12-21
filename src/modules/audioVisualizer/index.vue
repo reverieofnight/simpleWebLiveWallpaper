@@ -22,7 +22,7 @@ import { createShadowRenderer } from './render/shadowRenderer';
 const store = useStore();
 const fpsLimit = computed(() => store.fpsLimit);
 const enableBar = computed(() => store.visSet.enableBar);
-const enableWave = computed(() => store.visSet.enableWave);
+const bottomStyle = computed(() => store.visSet.bottomStyle);
 const enableCircle = computed(() => store.visSet.enableCircle);
 const barFillEffect = computed(() => store.visSet.barFillEffect);
 const barSemiOpacity = computed(() => store.visSet.barSemiOpacity);
@@ -123,8 +123,8 @@ function shadowLoop(nowMs) {
   const now = nowMs / 1000;
   const dt = shadowLastTime ? Math.min(now - shadowLastTime, 1) : 0;
   shadowLastTime = now;
-  const barOn = enableBar.value && barShadow.value;
-  const waveOn = enableWave.value && barShadow.value;
+  const barOn = enableBar.value && bottomStyle.value === 'bar' && barShadow.value;
+  const waveOn = enableBar.value && bottomStyle.value === 'wave' && barShadow.value;
   const circleOn = enableCircle.value && circleShadow.value;
   if (!barOn && !waveOn && !circleOn) {
     if (shadowDirty || shadowRenderer.isAnimating()) {
@@ -257,10 +257,10 @@ onMounted(() => {
   startShadowLoop();
   engine = createEngine({
     getFpsLimit: () => fpsLimit.value,
-    isActive: () => enableBar.value || enableWave.value || enableCircle.value,
+    isActive: () => enableBar.value || enableCircle.value,
     keepAlive: () => !!(enableCircle.value && circleRenderer && circleRenderer.isAnimating()),
     onFrame: ({ dt, data, waveData, playing, fps }) => {
-      if (enableWave.value) waveRenderer.render(waveData, playing, dt);
+      if (enableBar.value && bottomStyle.value === 'wave') waveRenderer.render(waveData, playing, dt);
       else if (enableBar.value) barRenderer.render(data, playing);
       if (enableCircle.value) circleRenderer.render(data, playing, dt);
       if (showFPS.value) updateFpsDisplay(fps);
@@ -292,20 +292,17 @@ if (import.meta.hot) {
 watch(enableBar, (val) => {
   if (!val) {
     barRenderer?.clear();
+    waveRenderer?.clear();
     return;
   }
-  waveRenderer?.clear();
   if (engine?.isPlaying()) {
     engine.start();
   }
 });
 
-watch(enableWave, (val) => {
-  if (!val) {
-    waveRenderer?.clear();
-    return;
-  }
+watch(bottomStyle, () => {
   barRenderer?.clear();
+  waveRenderer?.clear();
   if (engine?.isPlaying()) {
     engine.start();
   }
