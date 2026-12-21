@@ -2,8 +2,6 @@
   <div class="view-container">
     <clockModule ref="clockModuleRef" :base="clockBaseWidth" :style="{transform:'translate3d(-50%,-'+ clockBaseWidth * 6 + 'px,0)'}" />
     <backgroundModule ref="backgroundModuleRef" />
-    <div id="bar-glass" class="bar-glass-layer"></div>
-    <div id="circle-glass" class="circle-glass-layer"></div>
     <audioVisualizerModule ref="audioVisualizerModuleRef" />
     <weatherModule ref="weatherModuleRef" />
     <div class="control-panel" >
@@ -283,6 +281,7 @@ function handleUpdateWeather(){
 .view-container{
   width: 100vw;
   height:100vh;
+  position: relative;
   background-color: black;
   .background-layer,
   .weather-layer,
@@ -292,30 +291,19 @@ function handleUpdateWeather(){
     height:100%;
     overflow: hidden;
     position: absolute;
-    z-index: 0;
     transform: translate3d(0,0,0);
   }
-  .circle-glass-layer,
-  .bar-glass-layer{
-    position: absolute;
+  .background-layer{
     z-index: 0;
-    display: none;
-    pointer-events: none;
-    overflow: hidden;
-    background-image:
-      radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), transparent 55%),
-      linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.11) 100%);
-    backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
-    -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
   }
-  .bar-glass-layer{
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
+  .weather-layer{
+    z-index: 2;
+  }
+  .audio-visualizer-layer{
+    z-index: 1;
   }
   .clock-layer{
-    z-index: 1;
+    z-index: 3;
     position: absolute;
     transform: translate3d(0,0,0);
     left:50%;
@@ -326,7 +314,7 @@ function handleUpdateWeather(){
     position: absolute;
     right:0%;
     top:20%;
-    z-index: 999;
+    z-index: 4;
     .button{
       padding:10px 20px;
       margin:10px;

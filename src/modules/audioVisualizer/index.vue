@@ -1,5 +1,7 @@
 <template>
   <div class="audio-visualizer-layer">
+    <div id="bar-glass" class="bar-glass-layer"></div>
+    <div id="circle-glass" class="circle-glass-layer"></div>
     <canvas id="shadow-canvas" ref="shadowCanvasRef"></canvas>
     <canvas id="circle-canvas" ref="circleCanvasRef"></canvas>
     <canvas id="bar-canvas" ref="barCanvasRef"></canvas>
@@ -333,29 +335,48 @@ defineExpose({
 </script>
 
 <style lang="less" scoped>
+.circle-glass-layer,
+.bar-glass-layer{
+  position: absolute;
+  z-index: 0;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+  background-image:
+    radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), transparent 55%),
+    linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.11) 100%);
+  backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
+  -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
+}
+.bar-glass-layer{
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
 #shadow-canvas{
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 0;
+  z-index: 1;
 }
 #bar-canvas{
   position: absolute;
   left: 0;
   bottom: 0;
-  z-index: 1;
+  z-index: 2;
 }
 #circle-canvas{
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 2;
+  z-index: 3;
 }
 .fps-display{
   position: absolute;
   left: 100px;
   top: 82px;
-  z-index: 3;
+  z-index: 4;
   font: 20px Arial;
   color: rgba(255,255,255,0.75);
   text-shadow: 0 0 3px rgba(0,0,0,0.5);
