@@ -17,6 +17,10 @@
 				"ui_circleFillEffect_none" : "none",
 				"ui_circleFillEffect_semiTransparent" : "semi-transparent",
 				"ui_circleFillEffect_frosted" : "frosted glass",
+				"ui_barFillEffect" : "bar fill effect",
+				"ui_barFillEffect_none" : "none",
+				"ui_barFillEffect_semiTransparent" : "semi-transparent",
+				"ui_barFillEffect_frosted" : "frosted glass",
 				"ui_enableBar" : "enable Bar",
 				"ui_enableCircle" : "enable Circle",
 				"ui_fadeAnimation" : "fade",
@@ -75,6 +79,10 @@
 				"ui_circleFillEffect_none" : "无",
 				"ui_circleFillEffect_semiTransparent" : "半透明",
 				"ui_circleFillEffect_frosted" : "毛玻璃",
+				"ui_barFillEffect" : "条形频谱填充效果",
+				"ui_barFillEffect_none" : "无",
+				"ui_barFillEffect_semiTransparent" : "半透明",
+				"ui_barFillEffect_frosted" : "毛玻璃",
 				"ui_enableBar" : "开启条形可视化",
 				"ui_enableCircle" : "开启圆形可视化",
 				"ui_fadeAnimation" : "渐入",
@@ -199,6 +207,30 @@
 				"text" : "ui_enableCircle",
 				"type" : "bool",
 				"value" : false
+			},
+			"barFillEffect" :
+			{
+				"condition" : "audioVisualizer.value == true && enableBar.value == true",
+				"index" : 20,
+				"options" :
+				[
+					{
+						"label" : "ui_barFillEffect_none",
+						"value" : "none"
+					},
+					{
+						"label" : "ui_barFillEffect_semiTransparent",
+						"value" : "semiTransparent"
+					},
+					{
+						"label" : "ui_barFillEffect_frosted",
+						"value" : "frosted"
+					}
+				],
+				"order" : 120,
+				"text" : "ui_barFillEffect",
+				"type" : "combo",
+				"value" : "semiTransparent"
 			},
 			"circleFillEffect" :
 			{

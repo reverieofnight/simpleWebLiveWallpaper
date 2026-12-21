@@ -6,7 +6,7 @@
 </template>
 
 <script setup>
-import { onMounted, computed,ref, watch, nextTick } from 'vue';
+import { onMounted, onBeforeUnmount, computed,ref, watch, nextTick } from 'vue';
 import { useStore } from '@/pinia';
 import emitter from '@/utils/mitt';
 let audioArraySample = new Array(128).fill(0);
@@ -15,6 +15,7 @@ const store = useStore();
 const fpsLimit = computed(() => store.fpsLimit);
 const enableBar = computed(() => store.visSet.enableBar);
 const enableCircle = computed(() => store.visSet.enableCircle);
+const barFillEffect = computed(() => store.visSet.barFillEffect);
 const circleFillEffect = computed(() => store.visSet.circleFillEffect);
 const showFPS = computed(() => store.visSet.showFPS);
 let initTimer = null;
@@ -96,7 +97,20 @@ onMounted(() => {
   cctx = circleCanvas.getContext('2d');
   setupCanvasSize(barCanvas, bctx);
   setupCanvasSize(circleCanvas, cctx);
+  // 开发模式热更新后组件会重新挂载，但父组件不会再次调用 init，这里自动恢复可视化
+  if(process.env.NODE_ENV === 'development' && store.visSet.audioVisualizer){
+    init();
+  }
 })
+onBeforeUnmount(() => {
+  destroy();
+});
+// 开发模式热更新替换模块前，先清理旧的动画循环和定时器
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    destroy();
+  });
+}
 
 function handleWindowResize(){
   windowWidth = window.innerWidth;
@@ -254,6 +268,37 @@ function drawBarInit(){
   let lastRenderTime = 0;
   let renderNum = 0;
   let dt = 0;// 帧时间差：记录相邻两帧之间的时间间隔,与屏幕刷新率有关，与fps限制无关
+  const glassEl = document.getElementById('bar-glass');
+  const supportsBackdropFilter = typeof CSS !== 'undefined' && CSS.supports &&
+    (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
+  const supportsPathClip = typeof CSS !== 'undefined' && CSS.supports &&
+    CSS.supports('clip-path', 'path("M 0 0 L 1 1 Z")');
+  const supportsFrostedGlass = supportsBackdropFilter && supportsPathClip;
+  const formatCoord = (value) => Math.round(value * 100) / 100;
+  let lastGlassPath = '';
+  // 顶部圆角条形路径（底部贴合屏幕底边）
+  function addRoundedBar(path, bar) {
+    const { x, top, w, h, r } = bar;
+    const bottom = top + h;
+    path.moveTo(x, bottom);
+    path.lineTo(x, top + r);
+    path.quadraticCurveTo(x, top, x + r, top);
+    path.lineTo(x + w - r, top);
+    path.quadraticCurveTo(x + w, top, x + w, top + r);
+    path.lineTo(x + w, bottom);
+    path.closePath();
+  }
+  function roundedBarPathString(bar) {
+    const { x, top, w, h, r } = bar;
+    const bottom = top + h;
+    return `M ${formatCoord(x)} ${formatCoord(bottom)} L ${formatCoord(x)} ${formatCoord(top + r)} Q ${formatCoord(x)} ${formatCoord(top)} ${formatCoord(x + r)} ${formatCoord(top)} L ${formatCoord(x + w - r)} ${formatCoord(top)} Q ${formatCoord(x + w)} ${formatCoord(top)} ${formatCoord(x + w)} ${formatCoord(top + r)} L ${formatCoord(x + w)} ${formatCoord(bottom)} Z`;
+  }
+  function hideBarGlass(){
+    if(glassEl && glassEl.style.display !== 'none'){
+      glassEl.style.display = 'none';
+    }
+    lastGlassPath = '';
+  }
   barAniId = requestAnimationFrame(drawBars);
   function drawBars(){
     if(!last){
@@ -286,23 +331,105 @@ function drawBarInit(){
       bctx.fillText(`FPS:${fps}`,100,100);
     }
     // 绘制条形音频bars
-    // 设置阴影属性
-    bctx.shadowColor = 'rgba(0, 0, 0, 0.5)'; // 阴影颜色
-    bctx.shadowBlur = 5; // 阴影模糊程度
-    bctx.shadowOffsetX = 2; // 阴影水平偏移量
-    bctx.shadowOffsetY = 2; // 阴影垂直偏移量
-    bctx.fillStyle = 'rgba(255,255,255,0.7)';
+    const fillEffect = barFillEffect.value;
+    const useFrostedGlass = fillEffect === 'frosted' && supportsFrostedGlass && !!glassEl;
+    // 预先计算所有条形几何信息，顶部为圆角
+    const bars = [];
     for(let i = 0; i < currentData.length;i++){
-      let height = Math.min((windowHeight / 2) * currentData[i],windowHeight);
-      let x = (barWidth + interval) * i;
-      let y = windowHeight - height;
-      bctx.fillRect(x, y + barWidth / 2, barWidth, height - barWidth / 2);
+      const height = Math.min((windowHeight / 2) * currentData[i],windowHeight);
+      const x = (barWidth + interval) * i;
+      const y = windowHeight - height;
+      const top = y + barWidth / 2;
+      const h = height - barWidth / 2;
+      if (h <= 0) continue;
+      const r = Math.min(barWidth / 2, h / 2);
+      bars.push({ x, top, w: barWidth, h, r });
+    }
+    if (fillEffect === 'none') {
+      // 无填充：仅描边轮廓
+      const barPath = new Path2D();
+      for (const bar of bars) {
+        addRoundedBar(barPath, bar);
+      }
+      bctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+      bctx.shadowBlur = 8;
+      bctx.shadowOffsetX = 0;
+      bctx.shadowOffsetY = 3;
+      bctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      bctx.lineWidth = 2;
+      bctx.stroke(barPath);
+      hideBarGlass();
+    } else if (useFrostedGlass) {
+      // 毛玻璃填充：Canvas 绘制阴影和玻璃边缘，DOM 层负责真实背景模糊
+      const barPath = new Path2D();
+      let glassPath = '';
+      for (const bar of bars) {
+        addRoundedBar(barPath, bar);
+        glassPath += ` ${roundedBarPathString(bar)}`;
+      }
+      if (glassPath) {
+        // 柔和阴影：只保留玻璃外侧投影，避免内部被阴影压暗
+        bctx.save();
+        const outsideClip = new Path2D();
+        outsideClip.rect(0, 0, windowWidth, windowHeight);
+        outsideClip.addPath(barPath);
+        bctx.clip(outsideClip, 'evenodd');
+        bctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+        bctx.shadowBlur = 16;
+        bctx.shadowOffsetX = 0;
+        bctx.shadowOffsetY = 4;
+        bctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        bctx.fill(barPath);
+        bctx.restore();
+
+        // 玻璃边缘轮廓
+        bctx.save();
+        bctx.shadowColor = 'transparent';
+        bctx.shadowBlur = 0;
+        bctx.shadowOffsetX = 0;
+        bctx.shadowOffsetY = 0;
+        bctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        bctx.lineWidth = 1;
+        bctx.stroke(barPath);
+        bctx.restore();
+
+        if (glassPath !== lastGlassPath) {
+          const clipValue = `path("${glassPath}")`;
+          glassEl.style.clipPath = clipValue;
+          glassEl.style.webkitClipPath = clipValue;
+          lastGlassPath = glassPath;
+        }
+        if (glassEl.style.display !== 'block') {
+          glassEl.style.display = 'block';
+        }
+      } else {
+        hideBarGlass();
+      }
+    } else {
+      // 半透明填充（毛玻璃不支持时同样降级为此效果）
+      const barPath = new Path2D();
+      for (const bar of bars) {
+        addRoundedBar(barPath, bar);
+      }
+      // 底部保持原透明度，向上逐渐变淡，增强层次感
+      const barGradient = bctx.createLinearGradient(0, 0, 0, windowHeight);
+      barGradient.addColorStop(0, 'rgba(255,255,255,0.15)');
+      barGradient.addColorStop(0.6, 'rgba(255,255,255,0.42)');
+      barGradient.addColorStop(1, 'rgba(255,255,255,0.7)');
+      bctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+      bctx.shadowBlur = 8;
+      bctx.shadowOffsetX = 0;
+      bctx.shadowOffsetY = 3;
+      bctx.fillStyle = barGradient;
+      bctx.fill(barPath);
+      hideBarGlass();
     }
     if(playing.value && enableBar.value){
       barAniId = requestAnimationFrame(drawBars);
     } else {
       barAniId = '';
       bctx.clearRect(0,0,windowWidth,windowHeight);
+      hideBarGlass();
     }
   }
 }
@@ -623,6 +750,10 @@ function destroyBar(){
     cancelAnimationFrame(barAniId);
     barAniId = '';
     bctx.clearRect(0,0,windowWidth,windowHeight);
+  }
+  const glassEl = document.getElementById('bar-glass');
+  if(glassEl){
+    glassEl.style.display = 'none';
   }
 }
 // 取消绘制圆形音频bars动画

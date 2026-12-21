@@ -2,6 +2,7 @@
   <div class="view-container">
     <clockModule ref="clockModuleRef" :base="clockBaseWidth" :style="{transform:'translate3d(-50%,-'+ clockBaseWidth * 6 + 'px,0)'}" />
     <backgroundModule ref="backgroundModuleRef" />
+    <div id="bar-glass" class="bar-glass-layer"></div>
     <div id="circle-glass" class="circle-glass-layer"></div>
     <audioVisualizerModule ref="audioVisualizerModuleRef" />
     <weatherModule ref="weatherModuleRef" />
@@ -168,6 +169,10 @@ onMounted(() => {
           let enableCircle = properties.enableCircle.value;
           store.visSet.enableCircle = enableCircle;
         }
+        //条形频谱填充效果
+        if(properties.barFillEffect){
+          store.visSet.barFillEffect = properties.barFillEffect.value;
+        }
         //圆形频谱填充效果
         if(properties.circleFillEffect){
           store.visSet.circleFillEffect = properties.circleFillEffect.value;
@@ -220,6 +225,7 @@ onMounted(() => {
     store.visSet.audioVisualizer = true;
     store.visSet.enableBar = true;
     store.visSet.enableCircle = true;
+    store.visSet.barFillEffect = 'semiTransparent';
     store.visSet.circleFillEffect = 'frosted';
     store.visSet.showFPS = true;
     audioVisualizerModuleRef.value.init();
@@ -264,7 +270,8 @@ function handleUpdateWeather(){
     z-index: 0;
     transform: translate3d(0,0,0);
   }
-  .circle-glass-layer{
+  .circle-glass-layer,
+  .bar-glass-layer{
     position: absolute;
     z-index: 0;
     display: none;
@@ -275,6 +282,12 @@ function handleUpdateWeather(){
       linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.11) 100%);
     backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
     -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.05);
+  }
+  .bar-glass-layer{
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
   }
   .clock-layer{
     z-index: 1;
