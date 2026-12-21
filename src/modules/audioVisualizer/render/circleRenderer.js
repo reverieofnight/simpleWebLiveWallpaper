@@ -158,5 +158,5 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
     }
   }
 
-  return { setLayout, render, clear, reset };
+  return { setLayout, render, clear, reset, isAnimating: () => alpha > 0 };
 }

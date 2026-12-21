@@ -1,4 +1,4 @@
-import { BAR_COUNT, SOURCE_BINS, SMOOTH_RATE } from '../constants';
+import { BAR_COUNT, SOURCE_BINS, SMOOTH_RATE, WAVE_SMOOTH_RATE } from '../constants';
 
 // 软压缩系数：小值近似线性，大值平滑趋近 1，避免条形顶到画布上沿形成大面积平顶
 const SATURATION_GAIN = 1.5;
@@ -8,8 +8,9 @@ function softScale(value) {
 }
 
 // 可视化引擎：唯一 rAF 循环，负责数据平滑、播放状态、帧率限制与 FPS 统计
-export function createEngine({ getFpsLimit, isActive, onFrame }) {
+export function createEngine({ getFpsLimit, isActive, keepAlive, onFrame }) {
   const currentData = new Float32Array(BAR_COUNT);
+  const waveData = new Float32Array(BAR_COUNT);
   const expectData = new Float32Array(BAR_COUNT);
   let playing = false;
   let running = false;
@@ -38,6 +39,7 @@ export function createEngine({ getFpsLimit, isActive, onFrame }) {
 
   function reset() {
     currentData.fill(0);
+    waveData.fill(0);
     expectData.fill(0);
     playing = false;
     silentPackets = 0;
@@ -102,6 +104,14 @@ export function createEngine({ getFpsLimit, isActive, onFrame }) {
       currentData[i] = next;
       if (next !== 0) allZero = false;
     }
+    // 音浪使用更慢的平滑，让波浪起伏更舒缓、不紧跟频谱瞬变
+    const waveK = Math.min(WAVE_SMOOTH_RATE * dt, 1);
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const current = waveData[i];
+      let next = current + (currentData[i] - current) * waveK;
+      if (next < 0.001) next = 0;
+      waveData[i] = next;
+    }
     // 连续静音且数据已衰减完毕，判定为停止播放
     if (playing && silentPackets >= 2 && allZero) {
       playing = false;
@@ -113,8 +123,9 @@ export function createEngine({ getFpsLimit, isActive, onFrame }) {
       renderNum = 0;
       fpsLastTime = now;
     }
-    onFrame({ dt, data: currentData, playing, fps });
-    if ((playing || !allZero) && isActive()) {
+    onFrame({ dt, data: currentData, waveData, playing, fps });
+    const needMoreFrames = keepAlive ? !!keepAlive() : false;
+    if ((playing || !allZero || needMoreFrames) && isActive()) {
       rafId = requestAnimationFrame(loop);
     } else {
       running = false;
@@ -128,6 +139,7 @@ export function createEngine({ getFpsLimit, isActive, onFrame }) {
     reset,
     feedAudio,
     getData: () => currentData,
+    getWaveData: () => waveData,
     isPlaying: () => playing,
     isRunning: () => running,
   };

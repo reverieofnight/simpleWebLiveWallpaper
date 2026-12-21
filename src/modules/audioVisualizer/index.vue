@@ -15,12 +15,14 @@ import { MAX_DPR } from './constants';
 import { createAudioSource } from './core/audioSource';
 import { createEngine } from './core/engine';
 import { createBarRenderer } from './render/barRenderer';
+import { createWaveRenderer } from './render/waveRenderer';
 import { createCircleRenderer } from './render/circleRenderer';
 import { createShadowRenderer } from './render/shadowRenderer';
 
 const store = useStore();
 const fpsLimit = computed(() => store.fpsLimit);
 const enableBar = computed(() => store.visSet.enableBar);
+const enableWave = computed(() => store.visSet.enableWave);
 const enableCircle = computed(() => store.visSet.enableCircle);
 const barFillEffect = computed(() => store.visSet.barFillEffect);
 const barSemiOpacity = computed(() => store.visSet.barSemiOpacity);
@@ -42,10 +44,12 @@ let cctx = null;
 let sctx = null;
 let engine = null;
 let barRenderer = null;
+let waveRenderer = null;
 let circleRenderer = null;
 let shadowRenderer = null;
 let shadowRafId = 0;
 let shadowDirty = false;
+let shadowLastTime = 0;
 let audioSource = null;
 let lastFpsText = '';
 
@@ -108,23 +112,44 @@ function handleWindowResize() {
   setupCircleCanvasSize(circleCanvasRef.value, cctx);
   shadowRenderer?.setLayout(viewport);
   barRenderer?.setLayout(viewport);
+  waveRenderer?.setLayout(viewport);
   circleRenderer?.setLayout(viewport);
 }
 
 // 独立 rAF 循环绘制阴影层
-function shadowLoop() {
+function shadowLoop(nowMs) {
   shadowRafId = requestAnimationFrame(shadowLoop);
   if (!shadowRenderer || !engine) return;
+  const now = nowMs / 1000;
+  const dt = shadowLastTime ? Math.min(now - shadowLastTime, 1) : 0;
+  shadowLastTime = now;
   const barOn = enableBar.value && barShadow.value;
+  const waveOn = enableWave.value && barShadow.value;
   const circleOn = enableCircle.value && circleShadow.value;
-  if (!barOn && !circleOn) {
+  if (!barOn && !waveOn && !circleOn) {
+    if (shadowDirty || shadowRenderer.isAnimating()) {
+      shadowRenderer.clear();
+      shadowDirty = false;
+    }
+    return;
+  }
+  const playing = engine.isPlaying();
+  // 停止播放后继续出帧，直到阴影透明度淡出到 0
+  if (!playing && !shadowRenderer.isAnimating()) {
     if (shadowDirty) {
       shadowRenderer.clear();
       shadowDirty = false;
     }
     return;
   }
-  shadowRenderer.render(engine.getData(), { barShadow: barOn, circleShadow: circleOn });
+  shadowRenderer.render(engine.getData(), {
+    barShadow: barOn,
+    waveShadow: waveOn,
+    circleShadow: circleOn,
+    waveData: engine.getWaveData(),
+    playing,
+    dt,
+  });
   shadowDirty = true;
 }
 
@@ -159,6 +184,7 @@ function init() {
     console.log('初始化音频可视化层');
     engine?.reset();
     barRenderer?.reset();
+    waveRenderer?.reset();
     circleRenderer?.reset();
     audioSource?.start();
     startShadowLoop();
@@ -184,6 +210,7 @@ function destroy() {
   shadowRenderer?.clear();
   shadowDirty = false;
   barRenderer?.reset();
+  waveRenderer?.reset();
   circleRenderer?.reset();
   if (resizeHandler) {
     emitter.off('windowResize', resizeHandler);
@@ -210,6 +237,12 @@ onMounted(() => {
     getSemiOpacity: () => barSemiOpacity.value / 100,
     getShadowEnabled: () => false,
   });
+  waveRenderer = createWaveRenderer({
+    ctx: bctx,
+    glassEl: document.getElementById('bar-glass'),
+    getFillEffect: () => barFillEffect.value,
+    getSemiOpacity: () => barSemiOpacity.value / 100,
+  });
   circleRenderer = createCircleRenderer({
     ctx: cctx,
     glassEl: document.getElementById('circle-glass'),
@@ -219,13 +252,16 @@ onMounted(() => {
   });
   shadowRenderer.setLayout(viewport);
   barRenderer.setLayout(viewport);
+  waveRenderer.setLayout(viewport);
   circleRenderer.setLayout(viewport);
   startShadowLoop();
   engine = createEngine({
     getFpsLimit: () => fpsLimit.value,
-    isActive: () => enableBar.value || enableCircle.value,
-    onFrame: ({ dt, data, playing, fps }) => {
-      if (enableBar.value) barRenderer.render(data, playing);
+    isActive: () => enableBar.value || enableWave.value || enableCircle.value,
+    keepAlive: () => !!(enableCircle.value && circleRenderer && circleRenderer.isAnimating()),
+    onFrame: ({ dt, data, waveData, playing, fps }) => {
+      if (enableWave.value) waveRenderer.render(waveData, playing, dt);
+      else if (enableBar.value) barRenderer.render(data, playing);
       if (enableCircle.value) circleRenderer.render(data, playing, dt);
       if (showFPS.value) updateFpsDisplay(fps);
     },
@@ -258,6 +294,18 @@ watch(enableBar, (val) => {
     barRenderer?.clear();
     return;
   }
+  waveRenderer?.clear();
+  if (engine?.isPlaying()) {
+    engine.start();
+  }
+});
+
+watch(enableWave, (val) => {
+  if (!val) {
+    waveRenderer?.clear();
+    return;
+  }
+  barRenderer?.clear();
   if (engine?.isPlaying()) {
     engine.start();
   }

@@ -26,6 +26,7 @@
 				"ui_barShadow" : "bar spectrum shadow",
 				"ui_circleShadow" : "circle spectrum shadow",
 				"ui_enableBar" : "enable Bar",
+				"ui_enableWave" : "enable Wave Surfing",
 				"ui_enableCircle" : "enable Circle",
 				"ui_fadeAnimation" : "fade",
 				"ui_fileDirectory" : "file Directory",
@@ -92,6 +93,7 @@
 				"ui_barShadow" : "条形频谱阴影",
 				"ui_circleShadow" : "圆形频谱阴影",
 				"ui_enableBar" : "开启条形可视化",
+				"ui_enableWave" : "开启音浪冲浪",
 				"ui_enableCircle" : "开启圆形可视化",
 				"ui_fadeAnimation" : "渐入",
 				"ui_fileDirectory" : "文件夹路径",
@@ -200,12 +202,21 @@
 			},
 			"enableBar" : 
 			{
-				"condition" : "audioVisualizer.value == true",
+				"condition" : "audioVisualizer.value == true && enableWave.value != true",
 				"index" : 19,
-				"order" : 122,
+				"order" : 123,
 				"text" : "ui_enableBar",
 				"type" : "bool",
 				"value" : true
+			},
+			"enableWave" :
+			{
+				"condition" : "audioVisualizer.value == true",
+				"index" : 27,
+				"order" : 122,
+				"text" : "ui_enableWave",
+				"type" : "bool",
+				"value" : false
 			},
 			"enableCircle" : 
 			{
@@ -218,7 +229,7 @@
 			},
 			"barFillEffect" :
 			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true",
+				"condition" : "audioVisualizer.value == true && (enableBar.value == true || enableWave.value == true)",
 				"index" : 20,
 				"options" :
 				[
@@ -235,18 +246,18 @@
 						"value" : "frosted"
 					}
 				],
-				"order" : 123,
+				"order" : 124,
 				"text" : "ui_barFillEffect",
 				"type" : "combo",
 				"value" : "semiTransparent"
 			},
 			"barSemiOpacity" :
 			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value == \"semiTransparent\"",
+				"condition" : "audioVisualizer.value == true && barFillEffect.value == \"semiTransparent\" && (enableBar.value == true || enableWave.value == true)",
 				"index" : 22,
 				"max" : 100,
 				"min" : 0,
-				"order" : 124,
+				"order" : 125,
 				"step" : 1,
 				"text" : "ui_barSemiOpacity",
 				"type" : "slider",
@@ -254,9 +265,9 @@
 			},
 			"barShadow" :
 			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true",
+				"condition" : "audioVisualizer.value == true && (enableBar.value == true || enableWave.value == true)",
 				"index" : 26,
-				"order" : 125,
+				"order" : 126,
 				"text" : "ui_barShadow",
 				"type" : "bool",
 				"value" : true
@@ -366,7 +377,7 @@
 			{
 				"condition" : "audioVisualizer.value == true",
 				"index" : 24,
-				"order" : 126,
+				"order" : 127,
 				"text" : "ui_showFPS",
 				"type" : "bool",
 				"value" : false

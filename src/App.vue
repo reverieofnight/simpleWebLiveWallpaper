@@ -163,6 +163,17 @@ onMounted(() => {
         if(properties.enableBar){
           let enableBar = properties.enableBar.value;
           store.visSet.enableBar = enableBar;
+          if(enableBar === true){
+            store.visSet.enableWave = false;
+          }
+        }
+        //音浪冲浪可视化（与条形互斥）
+        if(properties.enableWave){
+          let enableWave = properties.enableWave.value;
+          store.visSet.enableWave = enableWave;
+          if(enableWave === true){
+            store.visSet.enableBar = false;
+          }
         }
         //圆形可视化
         if(properties.enableCircle){
@@ -240,6 +251,7 @@ onMounted(() => {
     //音频可视化
     store.visSet.audioVisualizer = true;
     store.visSet.enableBar = true;
+    store.visSet.enableWave = false;
     store.visSet.enableCircle = true;
     store.visSet.barFillEffect = 'semiTransparent';
     store.visSet.barSemiOpacity = 40;
