@@ -246,7 +246,7 @@
 				"order" : 118,
 				"text" : "ui_enableCircle",
 				"type" : "bool",
-				"value" : false
+				"value" : true
 			},
 			"barFillEffect" :
 			{

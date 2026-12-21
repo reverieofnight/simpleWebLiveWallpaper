@@ -160,8 +160,20 @@ export function createCircleRenderer({ ctx, glassEl, getFillEffect, getSemiOpaci
       edgeGrad.addColorStop(0.6, 'rgba(255,255,255,0)');
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = edgeGrad;
       ctx.lineWidth = 1.5;
+      ctx.strokeStyle = edgeGrad;
+      ctx.stroke();
+      // 右下角补一条更淡更细的背光折射边，让整圈边缘反光更完整
+      const rimGrad = ctx.createLinearGradient(
+        centerX + maxRadius, centerY + maxRadius,
+        centerX - maxRadius, centerY - maxRadius
+      );
+      rimGrad.addColorStop(0, 'rgba(255,255,255,0.18)');
+      rimGrad.addColorStop(0.35, 'rgba(255,255,255,0.07)');
+      rimGrad.addColorStop(0.5, 'rgba(255,255,255,0.02)');
+      rimGrad.addColorStop(0.6, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = rimGrad;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
     }

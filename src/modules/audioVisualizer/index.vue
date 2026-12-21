@@ -345,7 +345,7 @@ defineExpose({
   background-image:
     radial-gradient(
       ellipse 70.71% 70.71% at 14.645% 14.645%,
-      rgba(255,255,255,0.6) 0%,
+      rgba(255,255,255,0.5) 0%,
       rgba(255,255,255,0.25) 15%,
       rgba(255,255,255,0.06) 45%,
       transparent 100%

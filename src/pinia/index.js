@@ -29,7 +29,7 @@ const store = {
                 audioVisualizer:false,
                 enableBar:false,
                 bottomStyle:'bar',
-                enableCircle:false,
+                enableCircle:true,
                 barFillEffect:'semiTransparent',
                 barSemiOpacity:40,
                 barShadow:true,
