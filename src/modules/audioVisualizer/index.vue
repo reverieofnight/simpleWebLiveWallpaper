@@ -337,8 +337,8 @@ defineExpose({
   display: none;
   pointer-events: none;
   overflow: hidden;
-  backdrop-filter: blur(10px) saturate(150%) brightness(1.05);
-  -webkit-backdrop-filter: blur(10px) saturate(150%) brightness(1.05);
+  backdrop-filter: blur(8px) saturate(150%) brightness(1.05);
+  -webkit-backdrop-filter: blur(8px) saturate(150%) brightness(1.05);
 }
 .circle-glass-layer{
   z-index: 4;
@@ -350,15 +350,15 @@ defineExpose({
       rgba(255,255,255,0.06) 45%,
       transparent 100%
     );
-  backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
-  -webkit-backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
+  backdrop-filter: blur(8px) saturate(170%) brightness(1.05);
+  -webkit-backdrop-filter: blur(8px) saturate(170%) brightness(1.05);
 }
 .bar-glass-layer{
   z-index: 2;
   background-image:
     linear-gradient(180deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.1) 40%, rgba(255,255,255,0.04) 100%);
-  backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
-  -webkit-backdrop-filter: blur(10px) saturate(170%) brightness(1.05);
+  backdrop-filter: blur(8px) saturate(170%) brightness(1.05);
+  -webkit-backdrop-filter: blur(8px) saturate(170%) brightness(1.05);
   left: 0;
   top: 0;
   width: 100%;
