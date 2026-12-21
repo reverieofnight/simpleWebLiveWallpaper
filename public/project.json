@@ -259,7 +259,7 @@
 				"order" : 125,
 				"text" : "ui_barShadow",
 				"type" : "bool",
-				"value" : false
+				"value" : true
 			},
 			"circleFillEffect" :
 			{
