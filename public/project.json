@@ -254,7 +254,7 @@
 			},
 			"barShadow" :
 			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value != \"none\"",
+				"condition" : "audioVisualizer.value == true && enableBar.value == true",
 				"index" : 26,
 				"order" : 125,
 				"text" : "ui_barShadow",
@@ -299,7 +299,7 @@
 			},
 			"circleShadow" :
 			{
-				"condition" : "audioVisualizer.value == true && enableCircle.value == true && circleFillEffect.value != \"none\"",
+				"condition" : "audioVisualizer.value == true && enableCircle.value == true",
 				"index" : 25,
 				"order" : 121,
 				"text" : "ui_circleShadow",

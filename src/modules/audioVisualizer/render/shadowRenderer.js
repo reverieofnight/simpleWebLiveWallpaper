@@ -50,7 +50,7 @@ export function createShadowRenderer({ ctx }) {
       ctx.fillRect(x, top, barWidth, h);
     }
     ctx.restore();
-    // 擦除条形内部阴影，只保留外侧投影
+    // 擦除内部填充，只保留外侧投影
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = 'rgba(0, 0, 0, 1)';
@@ -66,7 +66,7 @@ export function createShadowRenderer({ ctx }) {
     ctx.restore();
   }
 
-  function drawCircleShadow(data) {
+  function drawCircleShadow(data, lineOnly) {
     const path = new Path2D();
     const pointX = new Float32Array(BAR_COUNT);
     const pointY = new Float32Array(BAR_COUNT);
@@ -103,6 +103,7 @@ export function createShadowRenderer({ ctx }) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.fill(path);
     ctx.restore();
+    // 擦除内部填充，只保留外侧投影
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = 'rgba(0, 0, 0, 1)';

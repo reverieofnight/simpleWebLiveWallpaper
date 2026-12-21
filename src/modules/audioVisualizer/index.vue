@@ -115,8 +115,8 @@ function handleWindowResize() {
 function shadowLoop() {
   shadowRafId = requestAnimationFrame(shadowLoop);
   if (!shadowRenderer || !engine) return;
-  const barOn = enableBar.value && barShadow.value && barFillEffect.value !== 'none';
-  const circleOn = enableCircle.value && circleShadow.value && circleFillEffect.value !== 'none';
+  const barOn = enableBar.value && barShadow.value;
+  const circleOn = enableCircle.value && circleShadow.value;
   if (!barOn && !circleOn) {
     if (shadowDirty) {
       shadowRenderer.clear();
