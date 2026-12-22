@@ -8,7 +8,8 @@ export const BASE_RADIUS_RATIO = 0.25;
 export const RADIUS_AMPLITUDE_RATIO = 0.15;
 // 数据平滑速率（每秒逼近目标值的比例）
 export const SMOOTH_RATE = 30;
-export const WAVE_SMOOTH_RATE = 4;
+// 音浪平滑速率（每秒），时间常数约 0.1 秒
+export const WAVE_SMOOTH_RATE = 10;
 // 透明度淡入淡出速度（每秒）
 export const ALPHA_FADE_SPEED = 0.5;
 // 与旧版一致按 1x 绘制，避免高分屏下画布像素量翻倍拖慢软件渲染

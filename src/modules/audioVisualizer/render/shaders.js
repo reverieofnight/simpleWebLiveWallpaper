@@ -223,3 +223,29 @@ void main() {
   gl_FragColor = vec4(a, a, a, a);
 }
 `;
+
+// 冲浪小人图标精灵：顶点带 UV，片元只取图标透明度输出预乘白色
+export const SURFER_VERTEX_SRC = `
+attribute vec2 a_pos;
+attribute vec2 a_uv;
+uniform vec2 u_res;
+uniform vec2 u_offset;
+varying vec2 v_uv;
+void main() {
+  vec2 p = a_pos + u_offset;
+  v_uv = a_uv;
+  vec2 clip = (p / u_res) * 2.0 - 1.0;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+}
+`;
+
+export const SURFER_FRAG_SRC = `
+precision highp float;
+varying vec2 v_uv;
+uniform sampler2D u_icon;
+uniform float u_alpha;
+void main() {
+  float a = texture2D(u_icon, v_uv).a * u_alpha;
+  gl_FragColor = vec4(a, a, a, a);
+}
+`;

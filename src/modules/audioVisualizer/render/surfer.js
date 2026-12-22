@@ -6,11 +6,31 @@ const GRAVITY = 1500; // 重力加速度（像素/秒²）
 const LAUNCH_THRESHOLD = 40; // 音浪上涨速度超过该值才起跳（像素/秒）
 const JUMP_FACTOR = 1.6; // 上涨速度转起跳速度的系数
 const MAX_JUMP_SPEED = 1100; // 最大起跳速度（像素/秒）
-const SURFER_SCALE = 5; // 小人整体缩放倍率
+const SURFER_MARGIN = 95; // 滑出屏幕两侧的隐藏边距（像素）
+const SURFER_SLOPE_SPAN = 70; // 采样波面斜率时的左右跨度（像素）
 
-// 冲浪小人：物理状态更新与 WebGL 几何生成
+// 图标来自 1024x1024 的 SVG，内容包围盒约为 x[90,960]、y[145,878]
+const ICON_VIEW_SIZE = 1024;
+const ICON_LEFT = 90;
+const ICON_RIGHT = 960;
+const ICON_TOP = 145;
+const ICON_BOTTOM = 878;
+const SURFER_SPRITE_HEIGHT = 140; // 图标在屏幕上的显示高度（像素）
+const SURFER_SCALE = SURFER_SPRITE_HEIGHT / (ICON_BOTTOM - ICON_TOP);
+const SURFER_HALF_WIDTH = ((ICON_RIGHT - ICON_LEFT) * SURFER_SCALE) / 2;
+const SURFER_ANCHOR_OFFSET = 6; // 图标底部相对波面的下沉偏移（像素）
+
+// 图标纹理的 UV 范围（纹理按 1024 视图等比栅格化）
+export const SURFER_SPRITE_UV = {
+  left: ICON_LEFT / ICON_VIEW_SIZE,
+  right: ICON_RIGHT / ICON_VIEW_SIZE,
+  top: ICON_TOP / ICON_VIEW_SIZE,
+  bottom: ICON_BOTTOM / ICON_VIEW_SIZE,
+};
+
+// 冲浪小人：物理状态更新与图标四边形生成
 export function createSurfer({ getWidth, getHeight }) {
-  const surferPositions = new Float32Array(4096);
+  const quadCorners = new Float32Array(8);
   let surferX = -30;
   let surferY = 0;
   let surferVy = 0;
@@ -46,7 +66,7 @@ export function createSurfer({ getWidth, getHeight }) {
   function update(data, dt) {
     const width = getWidth();
     const speed = width / SURF_CROSS_SECONDS;
-    const margin = 18 * SURFER_SCALE;
+    const margin = SURFER_MARGIN;
     surferX += speed * dt;
     if (surferX > width + margin) {
       surferX = -margin;
@@ -82,68 +102,31 @@ export function createSurfer({ getWidth, getHeight }) {
     prevWaveY = waveY;
 
     // 根据波面斜率倾斜滑板
-    const slopeSpan = 14 * SURFER_SCALE;
+    const slopeSpan = SURFER_SLOPE_SPAN;
     const leftY = sampleWaveY(data, surferX - slopeSpan);
     const rightY = sampleWaveY(data, surferX + slopeSpan);
     const targetAngle = surferAirborne ? 0 : Math.atan2(rightY - leftY, slopeSpan * 2);
     surferAngle += (targetAngle - surferAngle) * Math.min(dt * 10, 1);
   }
 
-  // 生成冲浪小人几何：滑板椭圆、身体四肢圆角线段、头部圆
-  function buildPositions() {
+  // 生成图标四边形（屏幕坐标）：顺序为左下、右下、左上、右上，锚点在图标底部中心
+  function buildQuad() {
     const cos = Math.cos(surferAngle);
     const sin = Math.sin(surferAngle);
-    const scale = SURFER_SCALE;
-    let out = 0;
-    const pushPoint = (lx, ly) => {
-      surferPositions[out++] = surferX + (lx * cos - ly * sin) * scale;
-      surferPositions[out++] = surferY + (lx * sin + ly * cos) * scale;
-    };
-    const pushEllipse = (cx, cy, rx, ry, seg) => {
-      for (let i = 0; i < seg; i++) {
-        const a0 = (i / seg) * Math.PI * 2;
-        const a1 = ((i + 1) / seg) * Math.PI * 2;
-        pushPoint(cx, cy);
-        pushPoint(cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry);
-        pushPoint(cx + Math.cos(a1) * rx, cy + Math.sin(a1) * ry);
-      }
-    };
-    // 滑板
-    pushEllipse(0, 1, 17, 3.5, 28);
-    // 头
-    pushEllipse(3, -22, 4.5, 4.5, 20);
-    // 身体与四肢
-    const segs = [
-      [0, -2, 2, -15],
-      [1, -11, -9, -15],
-      [1, -11, 11, -8],
-      [0, -2, -5, 1],
-      [0, -2, 5, 1],
-    ];
-    const halfWidth = 1.1;
-    for (let s = 0; s < segs.length; s++) {
-      const x0 = segs[s][0];
-      const y0 = segs[s][1];
-      const x1 = segs[s][2];
-      const y1 = segs[s][3];
-      let dx = x1 - x0;
-      let dy = y1 - y0;
-      const len = Math.hypot(dx, dy) || 1;
-      dx /= len;
-      dy /= len;
-      const nx = -dy * halfWidth;
-      const ny = dx * halfWidth;
-      pushPoint(x0 + nx, y0 + ny);
-      pushPoint(x0 - nx, y0 - ny);
-      pushPoint(x1 + nx, y1 + ny);
-      pushPoint(x1 + nx, y1 + ny);
-      pushPoint(x0 - nx, y0 - ny);
-      pushPoint(x1 - nx, y1 - ny);
-      pushEllipse(x0, y0, halfWidth, halfWidth, 10);
-      pushEllipse(x1, y1, halfWidth, halfWidth, 10);
-    }
-    return { positions: surferPositions, count: out };
+    const ax = surferX;
+    const ay = surferY + SURFER_ANCHOR_OFFSET;
+    const hw = SURFER_HALF_WIDTH;
+    const h = SURFER_SPRITE_HEIGHT;
+    quadCorners[0] = ax - hw * cos;
+    quadCorners[1] = ay - hw * sin;
+    quadCorners[2] = ax + hw * cos;
+    quadCorners[3] = ay + hw * sin;
+    quadCorners[4] = ax - hw * cos + h * sin;
+    quadCorners[5] = ay - hw * sin - h * cos;
+    quadCorners[6] = ax + hw * cos + h * sin;
+    quadCorners[7] = ay + hw * sin - h * cos;
+    return quadCorners;
   }
 
-  return { reset, update, buildPositions };
+  return { reset, update, buildQuad };
 }

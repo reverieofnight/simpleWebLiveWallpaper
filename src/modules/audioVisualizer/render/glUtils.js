@@ -49,6 +49,7 @@ export function createProgram(gl, vsSource, fsSource) {
   return {
     program,
     aPos: gl.getAttribLocation(program, 'a_pos'),
+    aUv: gl.getAttribLocation(program, 'a_uv'),
     loc(name) {
       const loc = locations[name];
       return loc === undefined ? null : loc;
