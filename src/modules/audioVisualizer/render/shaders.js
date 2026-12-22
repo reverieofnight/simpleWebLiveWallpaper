@@ -15,17 +15,66 @@ export const LAYER_FRAG_SRC = `
 precision highp float;
 varying vec2 v_pos;
 uniform sampler2D u_tex;
-uniform vec2 u_res;
+uniform vec2 u_screenRes;
+uniform vec2 u_layerSize;
 uniform vec4 u_inv;
 uniform vec2 u_bias;
 uniform vec4 u_cover;
 uniform float u_opacity;
+uniform int u_clipType;
 uniform vec2 u_clipCenter;
-uniform float u_clipRadius;
+uniform vec2 u_clipRadius;
+uniform vec4 u_inset;
+uniform float u_insetRadius;
+uniform vec2 u_poly[12];
+uniform int u_polyCount;
+uniform mat3 u_colorMatrix;
+uniform vec3 u_colorOffset;
 uniform vec2 u_targetRes;
+
+bool insideClip(vec2 local) {
+  if (u_clipType == 0) return true;
+  if (u_clipType == 1) {
+    vec2 d = (local - u_clipCenter) / max(u_clipRadius, vec2(0.0001));
+    return dot(d, d) <= 1.0;
+  }
+  if (u_clipType == 2) {
+    if (local.x < u_inset.x || local.x > u_inset.z || local.y < u_inset.y || local.y > u_inset.w) {
+      return false;
+    }
+    if (u_insetRadius <= 0.0) return true;
+    vec2 innerMin = vec2(u_inset.x + u_insetRadius, u_inset.y + u_insetRadius);
+    vec2 innerMax = vec2(u_inset.z - u_insetRadius, u_inset.w - u_insetRadius);
+    vec2 q = max(max(innerMin - local, local - innerMax), vec2(0.0));
+    return dot(q, q) <= u_insetRadius * u_insetRadius;
+  }
+  bool inside = false;
+  if (u_polyCount < 3) return true;
+  vec2 first = u_poly[0];
+  vec2 prev = first;
+  for (int i = 1; i < 12; i++) {
+    if (i >= u_polyCount) break;
+    vec2 cur = u_poly[i];
+    if ((prev.y > local.y) != (cur.y > local.y)) {
+      float denom = cur.y - prev.y;
+      if (abs(denom) > 0.00001 && local.x < (cur.x - prev.x) * (local.y - prev.y) / denom + prev.x) {
+        inside = !inside;
+      }
+    }
+    prev = cur;
+  }
+  if ((prev.y > local.y) != (first.y > local.y)) {
+    float denom = first.y - prev.y;
+    if (abs(denom) > 0.00001 && local.x < (first.x - prev.x) * (local.y - prev.y) / denom + prev.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 void main() {
   // 按低分辨率目标像素覆盖的 4x4 屏幕像素做盒式采样，避免高频噪点走样闪烁
-  vec2 boxSize = u_res / u_targetRes;
+  vec2 boxSize = u_screenRes / u_targetRes;
   vec3 sum = vec3(0.0);
   float hit = 0.0;
   for (int y = 0; y < 4; y++) {
@@ -36,13 +85,13 @@ void main() {
         u_inv.x * screenPos.x + u_inv.z * screenPos.y + u_bias.x,
         u_inv.y * screenPos.x + u_inv.w * screenPos.y + u_bias.y
       );
-      bool inside = local.x >= 0.0 && local.x <= u_res.x && local.y >= 0.0 && local.y <= u_res.y;
-      if (inside && u_clipRadius >= 0.0 && distance(local, u_clipCenter) > u_clipRadius) {
-        inside = false;
-      }
+      bool inside = local.x >= 0.0 && local.x <= u_layerSize.x && local.y >= 0.0 && local.y <= u_layerSize.y;
+      if (inside) inside = insideClip(local);
       if (inside) {
-        vec2 elemUv = vec2(local.x / u_res.x, 1.0 - local.y / u_res.y);
-        sum += texture2D(u_tex, elemUv * u_cover.xy + u_cover.zw).rgb;
+        vec2 elemUv = vec2(local.x / u_layerSize.x, 1.0 - local.y / u_layerSize.y);
+        vec3 c = texture2D(u_tex, elemUv * u_cover.xy + u_cover.zw).rgb;
+        c = clamp(c * u_colorMatrix + u_colorOffset, 0.0, 1.0);
+        sum += c;
         hit += 1.0;
       }
     }

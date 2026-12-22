@@ -4,8 +4,8 @@ const SUBDIV = 4;
 const WAVE_SMOOTH_RADIUS = 3;
 
 // 对频谱数据做加权平滑，让音浪曲线更平缓
-export function smoothWaveData(data) {
-  const smoothed = new Float32Array(BAR_COUNT);
+export function smoothWaveData(data, out) {
+  const smoothed = out || new Float32Array(BAR_COUNT);
   const weights = [1, 2, 3, 4, 3, 2, 1];
   for (let i = 0; i < BAR_COUNT; i++) {
     let sum = 0;

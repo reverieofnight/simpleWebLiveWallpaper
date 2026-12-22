@@ -1,4 +1,4 @@
-import { ALPHA_FADE_SPEED, MAX_DPR } from '../constants';
+import { BAR_COUNT, ALPHA_FADE_SPEED, MAX_DPR } from '../constants';
 import {
   VERTEX_SRC,
   LAYER_FRAG_SRC,
@@ -81,6 +81,7 @@ export function createWebGLRenderer({ canvas }) {
   let shadowBlurTarget = null;
   let targetsReady = false;
   let alpha = 0;
+  const waveSmoothBuffer = new Float32Array(BAR_COUNT);
 
   const geometry = createGeometry({
     getWidth: () => width,
@@ -374,7 +375,7 @@ export function createWebGLRenderer({ canvas }) {
     if (alpha <= 0) return true;
 
     // 底部形状：条形 / 音浪冲浪（平滑波形）/ 音浪（原始波形）
-    const bottomData = barOn && bottomStyle === 'wave' ? smoothWaveData(waveData || barData) : barData;
+    const bottomData = barOn && bottomStyle === 'wave' ? smoothWaveData(waveData || barData, waveSmoothBuffer) : barData;
     let bottomShape = null;
     let bottomStrokeShape = null;
     if (barOn) {

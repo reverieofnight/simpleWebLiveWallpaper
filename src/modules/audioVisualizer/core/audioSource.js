@@ -6,6 +6,7 @@ let audioArraySample = new Array(128).fill(0);
 // 音频数据来源：生产环境监听 Wallpaper Engine 频谱，开发环境推送模拟数据
 export function createAudioSource({ onAudio }) {
   let stopReceive = false;
+  let listenerRegistered = false;
   let simulatorTimer = null;
 
   function handleAudio(audioArray) {
@@ -18,7 +19,11 @@ export function createAudioSource({ onAudio }) {
   function start() {
     stopReceive = false;
     if (process.env.NODE_ENV === 'production') {
-      window.wallpaperRegisterAudioListener(handleAudio);
+      // 重复开启可视化时不重复注册，避免同一帧音频被多次回调
+      if (!listenerRegistered && typeof window.wallpaperRegisterAudioListener === 'function') {
+        window.wallpaperRegisterAudioListener(handleAudio);
+        listenerRegistered = true;
+      }
     } else if (process.env.NODE_ENV === 'development') {
       let i = 0;
       if (simulatorTimer) {

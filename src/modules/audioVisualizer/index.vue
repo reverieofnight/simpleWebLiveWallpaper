@@ -78,6 +78,12 @@ function init() {
   initTimer = setTimeout(() => {
     initTimer = null;
     console.log('初始化音频可视化层');
+    // 关闭可视化时渲染器已被销毁，重新开启需要重建 WebGL 资源
+    updateViewport();
+    if (!webglRenderer) {
+      webglRenderer = createWebGLRenderer({ canvas: visualizerCanvasRef.value });
+      webglRenderer?.setLayout(viewport);
+    }
     engine?.reset();
     webglRenderer?.reset();
     audioSource?.start();
@@ -137,7 +143,7 @@ onMounted(() => {
             circleSemiOpacity: circleSemiOpacity.value / 100,
           });
         } else if (webglRenderer) {
-          webglRenderer.clear();
+          webglRenderer.reset();
         }
       }
       if (showFPS.value) updateFpsDisplay(fps);
