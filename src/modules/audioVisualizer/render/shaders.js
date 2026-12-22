@@ -68,13 +68,14 @@ uniform vec2 u_res;
 uniform vec2 u_uvScale;
 uniform vec2 u_uvOffset;
 uniform vec2 u_step;
-uniform float u_weights[17];
+uniform float u_weights[9];
 uniform float u_weightSum;
 void main() {
   vec2 screenUv = vec2(v_pos.x / u_res.x, 1.0 - v_pos.y / u_res.y);
   vec2 uv = screenUv * u_uvScale + u_uvOffset;
   vec3 sum = texture2D(u_tex, uv).rgb;
-  for (int i = 1; i <= 16; i++) {
+  // 17 抽头高斯（中心 + 8 对对称采样点），配合降采样后的低分辨率输入避免走样
+  for (int i = 1; i <= 8; i++) {
     float fi = float(i);
     vec2 offset = u_step * fi;
     sum += (texture2D(u_tex, uv + offset).rgb + texture2D(u_tex, uv - offset).rgb) * u_weights[i];

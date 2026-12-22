@@ -56,12 +56,12 @@ export function createWebGLRenderer({ canvas }) {
     return null;
   }
 
-  // 预计算 33 抽头高斯权重（中心 + 16 对对称采样点），避免每个像素重复计算 exp
-  const blurWeights = new Float32Array(17);
+  // 预计算 17 抽头高斯权重（中心 + 8 对对称采样点，σ_t=3，采样步长取 sigma/3）
+  const blurWeights = new Float32Array(9);
   blurWeights[0] = 1;
   let blurWeightSum = 1;
-  for (let i = 1; i <= 16; i++) {
-    const w = Math.exp(-(i * i) / 98);
+  for (let i = 1; i <= 8; i++) {
+    const w = Math.exp(-(i * i) / 18);
     blurWeights[i] = w;
     blurWeightSum += 2 * w;
   }
@@ -92,7 +92,8 @@ export function createWebGLRenderer({ canvas }) {
   let shadowMaskTarget = null;
   let shadowCircleTarget = null;
   let shadowBlurTarget = null;
-  let shadowBlurTargetB = null;
+  let shadowQuarterTarget = null;
+  let shadowQuarterTargetB = null;
   let targetsReady = false;
   let alpha = 0;
   const waveSmoothBuffer = new Float32Array(BAR_COUNT);
@@ -118,21 +119,23 @@ export function createWebGLRenderer({ canvas }) {
     destroyTarget(gl, shadowMaskTarget);
     destroyTarget(gl, shadowCircleTarget);
     destroyTarget(gl, shadowBlurTarget);
-    destroyTarget(gl, shadowBlurTargetB);
+    destroyTarget(gl, shadowQuarterTarget);
+    destroyTarget(gl, shadowQuarterTargetB);
     targetA = createTarget(gl, bgW, bgH);
     targetB = createTarget(gl, bgW, bgH);
     rawLowTarget = createTarget(gl, bgW, bgH);
     bottomLayerTarget = createTarget(gl, lowW, lowH);
     sceneTargetA = createTarget(gl, lowW, lowH);
     sceneTargetB = createTarget(gl, lowW, lowH);
-    // 阴影遮罩与内部擦除保持全分辨率保证边缘平滑，模糊缓冲使用半分辨率降低采样开销
+    // 阴影遮罩与内部擦除保持全分辨率保证边缘平滑，模糊在 1/4 分辨率计算降低采样开销
     shadowMaskTarget = createTarget(gl, width, height);
     shadowCircleTarget = createTarget(gl, width, height);
     shadowBlurTarget = createTarget(gl, shW, shH);
-    shadowBlurTargetB = createTarget(gl, shW, shH);
+    shadowQuarterTarget = createTarget(gl, lowW, lowH);
+    shadowQuarterTargetB = createTarget(gl, lowW, lowH);
     targetsReady = !!(
       targetA && targetB && rawLowTarget && bottomLayerTarget && sceneTargetA && sceneTargetB &&
-      shadowMaskTarget && shadowCircleTarget && shadowBlurTarget && shadowBlurTargetB
+      shadowMaskTarget && shadowCircleTarget && shadowBlurTarget && shadowQuarterTarget && shadowQuarterTargetB
     );
   }
 
@@ -153,7 +156,7 @@ export function createWebGLRenderer({ canvas }) {
     gl.viewport(0, 0, bgW, bgH);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, rawLowTarget.tex);
-    gl.uniform2f(blurProgram.loc('u_step'), (sigma / 7) / width, 0);
+    gl.uniform2f(blurProgram.loc('u_step'), (sigma / 3) / width, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // 第二遍：垂直方向模糊，采样第一遍结果
@@ -161,7 +164,7 @@ export function createWebGLRenderer({ canvas }) {
     gl.viewport(0, 0, bgW, bgH);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, targetA.tex);
-    gl.uniform2f(blurProgram.loc('u_step'), 0, (sigma / 7) / height);
+    gl.uniform2f(blurProgram.loc('u_step'), 0, (sigma / 3) / height);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -234,8 +237,33 @@ export function createWebGLRenderer({ canvas }) {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  // 对指定全分辨率阴影遮罩做两遍半分辨率高斯模糊，再升采样回全分辨率纹理
+  // 阴影模糊：全分辨率遮罩先经两次 2x 盒式降采样到 1/4 分辨率，
+  // 在 1/4 分辨率下做两遍 17 抽头高斯（σ 仍为 SHADOW_SIGMA，模糊半径不变），
+  // 再双线性升采样回全分辨率纹理，采样量约为原先半分辨率 33 抽头的 1/8
   function blurShadowTexture(target) {
+    // 1-2. 降采样：全分辨率 → 半分辨率 → 四分之一分辨率
+    gl.disable(gl.BLEND);
+    gl.useProgram(copyProgram.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.enableVertexAttribArray(copyProgram.aPos);
+    gl.vertexAttribPointer(copyProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(copyProgram.loc('u_res'), width, height);
+    gl.uniform2f(copyProgram.loc('u_offset'), 0, 0);
+    gl.uniform1i(copyProgram.loc('u_tex'), 0);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTarget.fbo);
+    gl.viewport(0, 0, shW, shH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, target.tex);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowQuarterTarget.fbo);
+    gl.viewport(0, 0, lowW, lowH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowBlurTarget.tex);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // 3-4. 四分之一分辨率两遍高斯模糊
     gl.useProgram(blurProgram.program);
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
     gl.enableVertexAttribArray(blurProgram.aPos);
@@ -246,24 +274,21 @@ export function createWebGLRenderer({ canvas }) {
     gl.uniform2f(blurProgram.loc('u_uvScale'), 1, 1);
     gl.uniform2f(blurProgram.loc('u_uvOffset'), 0, 0);
 
-    // 第一遍：水平模糊，从全分辨率遮罩采样到半分辨率缓冲
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTarget.fbo);
-    gl.viewport(0, 0, shW, shH);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowQuarterTargetB.fbo);
+    gl.viewport(0, 0, lowW, lowH);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, target.tex);
-    gl.uniform2f(blurProgram.loc('u_step'), (SHADOW_SIGMA / 7) / width, 0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowQuarterTarget.tex);
+    gl.uniform2f(blurProgram.loc('u_step'), (SHADOW_SIGMA / 3) / width, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // 第二遍：垂直模糊，结果写入另一半分辨率缓冲
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTargetB.fbo);
-    gl.viewport(0, 0, shW, shH);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowQuarterTarget.fbo);
+    gl.viewport(0, 0, lowW, lowH);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, shadowBlurTarget.tex);
-    gl.uniform2f(blurProgram.loc('u_step'), 0, (SHADOW_SIGMA / 7) / height);
+    gl.bindTexture(gl.TEXTURE_2D, shadowQuarterTargetB.tex);
+    gl.uniform2f(blurProgram.loc('u_step'), 0, (SHADOW_SIGMA / 3) / height);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // 升采样回全分辨率纹理，供全分辨率内部擦除与合成使用
-    gl.disable(gl.BLEND);
+    // 5. 升采样回全分辨率纹理，供全分辨率内部擦除与合成使用
     gl.useProgram(copyProgram.program);
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
     gl.enableVertexAttribArray(copyProgram.aPos);
@@ -274,7 +299,7 @@ export function createWebGLRenderer({ canvas }) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, width, height);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, shadowBlurTargetB.tex);
+    gl.bindTexture(gl.TEXTURE_2D, shadowQuarterTarget.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -521,14 +546,14 @@ export function createWebGLRenderer({ canvas }) {
       gl.viewport(0, 0, lowW, lowH);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, sceneTargetA.tex);
-      gl.uniform2f(blurProgram.loc('u_step'), (blurSigma / 7) / width, 0);
+      gl.uniform2f(blurProgram.loc('u_step'), (blurSigma / 3) / width, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTargetA.fbo);
       gl.viewport(0, 0, lowW, lowH);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, sceneTargetB.tex);
-      gl.uniform2f(blurProgram.loc('u_step'), 0, (blurSigma / 7) / height);
+      gl.uniform2f(blurProgram.loc('u_step'), 0, (blurSigma / 3) / height);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
@@ -617,7 +642,8 @@ export function createWebGLRenderer({ canvas }) {
     destroyTarget(gl, shadowMaskTarget);
     destroyTarget(gl, shadowCircleTarget);
     destroyTarget(gl, shadowBlurTarget);
-    destroyTarget(gl, shadowBlurTargetB);
+    destroyTarget(gl, shadowQuarterTarget);
+    destroyTarget(gl, shadowQuarterTargetB);
     targetA = null;
     targetB = null;
     rawLowTarget = null;
@@ -627,7 +653,8 @@ export function createWebGLRenderer({ canvas }) {
     shadowMaskTarget = null;
     shadowCircleTarget = null;
     shadowBlurTarget = null;
-    shadowBlurTargetB = null;
+    shadowQuarterTarget = null;
+    shadowQuarterTargetB = null;
     targetsReady = false;
     if (quadBuffer) gl.deleteBuffer(quadBuffer);
     if (shapeBuffer) gl.deleteBuffer(shapeBuffer);
