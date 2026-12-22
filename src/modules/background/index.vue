@@ -460,17 +460,60 @@ function handler() {
 			switchAnimating = false;
 			updateSwitchingFlag();
 		}, { once: true });
+		startOnlinePrefetch();
 		return;
 	}
 	nextTick(() => {
 		chooseAnimation(switchAnimation.value);
 	})
+	startOnlinePrefetch();
 }
 
 // ==================== 在线壁纸控制 ====================
 
 /** 是否正在执行在线壁纸切换，防止手动点击与定时器重叠 */
 let onlineSwitching = false;
+/** 在线壁纸预取结果：展示当前壁纸期间提前获取并解码下一张 */
+let onlinePrefetch = null;
+
+/** 在线壁纸分类/关键词/分辨率组合标识，配置变化后丢弃旧预取 */
+function getOnlineSettingsKey() {
+	return `${onlineCategory.value}|${onlineKeyword.value}|${onlineResolution.value}`;
+}
+
+/** 提前获取下一张在线壁纸地址并预加载解码，减少切换时的等待 */
+function startOnlinePrefetch() {
+	if (wallpaperSource.value !== 'online' || onlinePrefetch) return;
+	const key = getOnlineSettingsKey();
+	const promise = (async () => {
+		let url = await fetchOnlineWallpaperUrl();
+		const isRealUrl = !!url;
+		if (!url) {
+			url = getOnlineWallpaperUrl();
+		}
+		await new Promise((resolve, reject) => {
+			const img = new Image();
+			img.decoding = 'async';
+			img.onload = () => {
+				if (typeof img.decode === 'function') {
+					img.decode().then(resolve).catch(resolve);
+				} else {
+					resolve();
+				}
+			};
+			img.onerror = () => reject(new Error('在线壁纸预取失败'));
+			img.src = url;
+		});
+		return { url, isRealUrl };
+	})().catch(() => null);
+	const entry = { key, promise };
+	onlinePrefetch = entry;
+	promise.then((result) => {
+		if (!result && onlinePrefetch === entry) {
+			onlinePrefetch = null;
+		}
+	});
+}
 /** 获取超时提示定时器：2 秒后恢复「下一张」 */
 let onlineErrorTimer = null;
 /** 搜索关键词输入防抖定时器 */
@@ -493,11 +536,27 @@ async function onlineSwitch() {
 	}
 	store.bgSet.onlineError = '';
 	store.bgSet.onlineLoading = true;
-	// 优先 JSON 模式获取真实图片地址（可缓存）；失败降级为 302 直链
-	let url = await fetchOnlineWallpaperUrl();
-	const isRealUrl = !!url;
-	if(!isRealUrl){
-		url = getOnlineWallpaperUrl();
+	// 优先使用预取结果；配置已变化或预取失败时重新获取
+	const settingsKey = getOnlineSettingsKey();
+	let prefetched = null;
+	if (onlinePrefetch && onlinePrefetch.key === settingsKey) {
+		prefetched = await onlinePrefetch.promise;
+		onlinePrefetch = null;
+	} else if (onlinePrefetch) {
+		onlinePrefetch = null;
+	}
+	let url;
+	let isRealUrl;
+	if (prefetched && prefetched.url) {
+		url = prefetched.url;
+		isRealUrl = prefetched.isRealUrl;
+	} else {
+		// 优先 JSON 模式获取真实图片地址（可缓存）；失败降级为 302 直链
+		url = await fetchOnlineWallpaperUrl();
+		isRealUrl = !!url;
+		if(!isRealUrl){
+			url = getOnlineWallpaperUrl();
+		}
 	}
 	const oldSrc = nextBackSrc;
 	preBackSrc = oldSrc;
@@ -612,6 +671,12 @@ async function doSwitchBackgroundImage() {
 	async function getWallpaperFilePath(){
 		// 公共处理：预加载 → 保存 → 切换
 		const processFile = async (filePath) => {
+			// 预加载阶段先让 next-image 保持隐藏并绑定地址，供可视化提前上传纹理
+			if (nextRef.value) {
+				nextRef.value.style.transition = 'none';
+				nextRef.value.style.opacity = '0';
+			}
+			nextSrc.value = filePath;
 			await preloadImage(filePath);
 			saveWallpaperFileInfo(filePath);
 			if(nextBackSrc){
@@ -728,6 +793,7 @@ function destroySlide() {
 	slideSwitching = false;
 	switchAnimating = false;
 	onlineSwitching = false;
+	onlinePrefetch = null;
 	store.bgSet.slideSwitching = false;
 	if(onlineErrorTimer){
 		clearTimeout(onlineErrorTimer);

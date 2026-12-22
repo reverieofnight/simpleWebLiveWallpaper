@@ -110,18 +110,18 @@ uniform vec2 u_res;
 uniform vec2 u_uvScale;
 uniform vec2 u_uvOffset;
 uniform vec2 u_step;
+uniform float u_weights[17];
+uniform float u_weightSum;
 void main() {
   vec2 screenUv = vec2(v_pos.x / u_res.x, 1.0 - v_pos.y / u_res.y);
   vec2 uv = screenUv * u_uvScale + u_uvOffset;
-  vec3 sum = vec3(0.0);
-  float wsum = 0.0;
-  for (int i = 0; i < 33; i++) {
-    float fi = float(i - 16);
-    float w = exp(-fi * fi / 98.0);
-    sum += texture2D(u_tex, uv + u_step * fi).rgb * w;
-    wsum += w;
+  vec3 sum = texture2D(u_tex, uv).rgb;
+  for (int i = 1; i <= 16; i++) {
+    float fi = float(i);
+    vec2 offset = u_step * fi;
+    sum += (texture2D(u_tex, uv + offset).rgb + texture2D(u_tex, uv - offset).rgb) * u_weights[i];
   }
-  gl_FragColor = vec4(sum / wsum, 1.0);
+  gl_FragColor = vec4(sum / u_weightSum, 1.0);
 }
 `;
 

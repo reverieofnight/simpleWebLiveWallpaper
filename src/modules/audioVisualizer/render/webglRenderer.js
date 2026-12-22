@@ -56,6 +56,19 @@ export function createWebGLRenderer({ canvas }) {
     return null;
   }
 
+  // 预计算 33 抽头高斯权重（中心 + 16 对对称采样点），避免每个像素重复计算 exp
+  const blurWeights = new Float32Array(17);
+  blurWeights[0] = 1;
+  let blurWeightSum = 1;
+  for (let i = 1; i <= 16; i++) {
+    const w = Math.exp(-(i * i) / 98);
+    blurWeights[i] = w;
+    blurWeightSum += 2 * w;
+  }
+  gl.useProgram(blurProgram.program);
+  gl.uniform1fv(blurProgram.loc('u_weights[0]'), blurWeights);
+  gl.uniform1f(blurProgram.loc('u_weightSum'), blurWeightSum);
+
   const quadBuffer = gl.createBuffer();
   const shapeBuffer = gl.createBuffer();
   if (!quadBuffer || !shapeBuffer) return null;

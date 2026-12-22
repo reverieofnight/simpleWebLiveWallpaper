@@ -8,6 +8,135 @@ function parseLength(value, reference) {
   return parseFloat(text) || 0;
 }
 
+// 直接解析字符串区间内的长度值（px/%），避免 slice 产生临时字符串
+function parseLengthRange(text, start, end, reference) {
+  while (start < end && text.charCodeAt(start) <= 32) start++;
+  while (end > start && text.charCodeAt(end - 1) <= 32) end--;
+  if (start >= end) return 0;
+  let i = start;
+  let sign = 1;
+  if (text.charCodeAt(i) === 45) {
+    sign = -1;
+    i++;
+  } else if (text.charCodeAt(i) === 43) {
+    i++;
+  }
+  let value = 0;
+  let hasDigit = false;
+  while (i < end) {
+    const c = text.charCodeAt(i);
+    if (c >= 48 && c <= 57) {
+      value = value * 10 + (c - 48);
+      hasDigit = true;
+      i++;
+    } else {
+      break;
+    }
+  }
+  if (i < end && text.charCodeAt(i) === 46) {
+    i++;
+    let frac = 0.1;
+    while (i < end) {
+      const c = text.charCodeAt(i);
+      if (c >= 48 && c <= 57) {
+        value += (c - 48) * frac;
+        frac *= 0.1;
+        hasDigit = true;
+        i++;
+      } else {
+        break;
+      }
+    }
+  }
+  if (!hasDigit) return 0;
+  const result = sign * value;
+  if (i < end && text.charCodeAt(i) === 37) {
+    return (result / 100) * reference;
+  }
+  return result;
+}
+
+const numberScratch = new Float64Array(16);
+
+// 解析区间内的数字列表（逗号/空白分隔，支持负号与指数），结果写入复用缓冲区
+function parseNumbersRange(text, start, end, out, maxCount) {
+  let count = 0;
+  let i = start;
+  while (i < end && count < maxCount) {
+    let c = text.charCodeAt(i);
+    while (i < end && (c <= 32 || c === 44)) {
+      i++;
+      c = i < end ? text.charCodeAt(i) : 0;
+    }
+    if (i >= end) break;
+    let sign = 1;
+    c = text.charCodeAt(i);
+    if (c === 45) {
+      sign = -1;
+      i++;
+    } else if (c === 43) {
+      i++;
+    }
+    let value = 0;
+    let hasDigit = false;
+    while (i < end) {
+      c = text.charCodeAt(i);
+      if (c >= 48 && c <= 57) {
+        value = value * 10 + (c - 48);
+        hasDigit = true;
+        i++;
+      } else {
+        break;
+      }
+    }
+    if (i < end && text.charCodeAt(i) === 46) {
+      i++;
+      let frac = 0.1;
+      while (i < end) {
+        c = text.charCodeAt(i);
+        if (c >= 48 && c <= 57) {
+          value += (c - 48) * frac;
+          frac *= 0.1;
+          hasDigit = true;
+          i++;
+        } else {
+          break;
+        }
+      }
+    }
+    if (hasDigit && i < end && (text.charCodeAt(i) === 101 || text.charCodeAt(i) === 69)) {
+      let j = i + 1;
+      let expSign = 1;
+      if (j < end && (text.charCodeAt(j) === 45 || text.charCodeAt(j) === 43)) {
+        if (text.charCodeAt(j) === 45) expSign = -1;
+        j++;
+      }
+      let exp = 0;
+      let expDigit = false;
+      while (j < end) {
+        c = text.charCodeAt(j);
+        if (c >= 48 && c <= 57) {
+          exp = exp * 10 + (c - 48);
+          expDigit = true;
+          j++;
+        } else {
+          break;
+        }
+      }
+      if (expDigit) {
+        value *= Math.pow(10, expSign * exp);
+        i = j;
+      }
+    }
+    if (hasDigit) {
+      out[count++] = sign * value;
+    } else {
+      i++;
+    }
+  }
+  return count;
+}
+
 function identityMatrix() {
   return [1, 0, 0, 0, 1, 0, 0, 0, 1];
 }
@@ -99,7 +228,11 @@ export function createBackgroundSource({
 }) {
   let failedKey = '';
   let bgReady = false;
-  let lastStateKey = '';
+  // 用数值快照比较图层状态，避免每帧拼接长字符串产生垃圾
+  const STATE_FIELD_COUNT = 57;
+  const stateScratch = new Float64Array(STATE_FIELD_COUNT);
+  let lastStateKeys = [];
+  let lastStateValues = [];
   let blurSigma = baseBlurSigma;
   const layerTextures = [];
   let videoEl = null;
@@ -137,37 +270,80 @@ export function createBackgroundSource({
     videoSyncHandle = video.requestVideoFrameCallback(onVideoFrame);
   }
 
+  // 按元素复用图层状态对象与缓冲区，避免切换动画期间每帧分配对象/数组产生 GC 压力
+  const layerInfoPool = new WeakMap();
   function createLayerInfo(el, kind, key) {
-    return {
-      el,
-      kind,
-      key,
-      opacity: 1,
-      z: 0,
-      order: 0,
-      layoutLeft: 0,
-      layoutTop: 0,
-      layoutW: getWidth(),
-      layoutH: getHeight(),
-      invX: 1,
-      invY: 0,
-      invZ: 0,
-      invW: 1,
-      biasX: 0,
-      biasY: 0,
-      clipType: 0,
-      clipCenterX: 0,
-      clipCenterY: 0,
-      clipRadiusX: 0,
-      clipRadiusY: 0,
-      clipInset: [0, 0, 0, 0],
-      clipInsetRadius: 0,
-      clipPoly: new Float32Array(MAX_POLY_POINTS * 2),
-      clipPolyCount: 0,
-      colorMatrix: new Float32Array(identityMatrix()),
-      colorOffset: new Float32Array(3),
-      filterBlur: 0,
-    };
+    let info = layerInfoPool.get(el);
+    if (!info) {
+      info = {
+        el,
+        kind,
+        key,
+        opacity: 1,
+        z: 0,
+        order: 0,
+        layoutLeft: 0,
+        layoutTop: 0,
+        layoutW: 0,
+        layoutH: 0,
+        invX: 1,
+        invY: 0,
+        invZ: 0,
+        invW: 1,
+        biasX: 0,
+        biasY: 0,
+        clipType: 0,
+        clipCenterX: 0,
+        clipCenterY: 0,
+        clipRadiusX: 0,
+        clipRadiusY: 0,
+        clipInset: [0, 0, 0, 0],
+        clipInsetRadius: 0,
+        clipPoly: new Float32Array(MAX_POLY_POINTS * 2),
+        clipPolyCount: 0,
+        colorMatrix: new Float32Array(9),
+        colorOffset: new Float32Array(3),
+        filterBlur: 0,
+      };
+      layerInfoPool.set(el, info);
+    }
+    info.el = el;
+    info.kind = kind;
+    info.key = key;
+    info.opacity = 1;
+    info.z = 0;
+    info.order = 0;
+    info.layoutLeft = 0;
+    info.layoutTop = 0;
+    info.layoutW = getWidth();
+    info.layoutH = getHeight();
+    info.invX = 1;
+    info.invY = 0;
+    info.invZ = 0;
+    info.invW = 1;
+    info.biasX = 0;
+    info.biasY = 0;
+    info.clipType = 0;
+    info.clipCenterX = 0;
+    info.clipCenterY = 0;
+    info.clipRadiusX = 0;
+    info.clipRadiusY = 0;
+    info.clipInset[0] = 0;
+    info.clipInset[1] = 0;
+    info.clipInset[2] = 0;
+    info.clipInset[3] = 0;
+    info.clipInsetRadius = 0;
+    info.clipPolyCount = 0;
+    info.clipPoly.fill(0);
+    const m = info.colorMatrix;
+    m[0] = 1; m[1] = 0; m[2] = 0;
+    m[3] = 0; m[4] = 1; m[5] = 0;
+    m[6] = 0; m[7] = 0; m[8] = 1;
+    info.colorOffset[0] = 0;
+    info.colorOffset[1] = 0;
+    info.colorOffset[2] = 0;
+    info.filterBlur = 0;
+    return info;
   }
 
   function parseTransform(cs, layerInfo) {
@@ -181,27 +357,25 @@ export function createBackgroundSource({
     let ty = 0;
     const t = cs.transform;
     if (t && t !== 'none') {
-      const m2 = t.match(/^matrix\(([^)]+)\)$/);
-      const m3 = t.match(/^matrix3d\(([^)]+)\)$/);
-      if (m2) {
-        const v = m2[1].split(',').map(Number);
-        if (v.length === 6) {
-          a = v[0];
-          b = v[1];
-          c = v[2];
-          d = v[3];
-          tx = v[4];
-          ty = v[5];
+      if (t.startsWith('matrix(')) {
+        const count = parseNumbersRange(t, 7, t.length - 1, numberScratch, 6);
+        if (count === 6) {
+          a = numberScratch[0];
+          b = numberScratch[1];
+          c = numberScratch[2];
+          d = numberScratch[3];
+          tx = numberScratch[4];
+          ty = numberScratch[5];
         }
-      } else if (m3) {
-        const v = m3[1].split(',').map(Number);
-        if (v.length === 16) {
-          a = v[0];
-          b = v[1];
-          c = v[4];
-          d = v[5];
-          tx = v[12];
-          ty = v[13];
+      } else if (t.startsWith('matrix3d(')) {
+        const count = parseNumbersRange(t, 9, t.length - 1, numberScratch, 16);
+        if (count === 16) {
+          a = numberScratch[0];
+          b = numberScratch[1];
+          c = numberScratch[4];
+          d = numberScratch[5];
+          tx = numberScratch[12];
+          ty = numberScratch[13];
         }
       }
     }
@@ -210,10 +384,19 @@ export function createBackgroundSource({
     let oy = height / 2;
     const originText = cs.transformOrigin;
     if (originText && originText !== 'none') {
-      const parts = originText.trim().split(/\s+/);
-      if (parts.length >= 2) {
-        ox = parseLength(parts[0], width);
-        oy = parseLength(parts[1], height);
+      const len = originText.length;
+      let i = 0;
+      while (i < len && originText.charCodeAt(i) <= 32) i++;
+      const s1 = i;
+      while (i < len && originText.charCodeAt(i) > 32) i++;
+      const e1 = i;
+      while (i < len && originText.charCodeAt(i) <= 32) i++;
+      const s2 = i;
+      while (i < len && originText.charCodeAt(i) > 32) i++;
+      const e2 = i;
+      if (s1 < e1 && s2 < e2) {
+        ox = parseLengthRange(originText, s1, e1, width);
+        oy = parseLengthRange(originText, s2, e2, height);
       }
     }
     const det = a * d - b * c || 1;
@@ -241,30 +424,74 @@ export function createBackgroundSource({
     const end = cp.lastIndexOf(')');
     if (start < 0 || end <= start) return;
     const name = cp.slice(0, start).trim().toLowerCase();
-    const content = cp.slice(start + 1, end).trim();
 
     if (name === 'circle' || name === 'ellipse') {
-      const parts = content.split(/\s+at\s+/i);
-      const radiusTokens = parts[0].trim().split(/\s+/).filter(Boolean);
-      const centerTokens = (parts[1] || '50% 50%').trim().split(/\s+/).filter(Boolean);
-      const cx = parseLength(centerTokens[0] || '50%', width);
-      const cy = parseLength(centerTokens[1] || centerTokens[0] || '50%', height);
+      // 直接在原字符串区间解析，避免每帧 slice / 正则匹配产生临时数组和字符串
+      let s = start + 1;
+      let e = end;
+      while (s < e && cp.charCodeAt(s) <= 32) s++;
+      while (e > s && cp.charCodeAt(e - 1) <= 32) e--;
+      let atPos = -1;
+      for (let i = s; i + 1 < e; i++) {
+        const c1 = cp.charCodeAt(i);
+        const c2 = cp.charCodeAt(i + 1);
+        if (
+          (c1 === 97 || c1 === 65) && (c2 === 116 || c2 === 84) &&
+          i > s && cp.charCodeAt(i - 1) <= 32 &&
+          (i + 2 >= e || cp.charCodeAt(i + 2) <= 32)
+        ) {
+          atPos = i;
+          break;
+        }
+      }
+      const rEnd = atPos >= 0 ? atPos : e;
+      let p = s;
+      while (p < rEnd && cp.charCodeAt(p) <= 32) p++;
+      const r1Start = p;
+      while (p < rEnd && cp.charCodeAt(p) > 32) p++;
+      const r1End = p;
+      while (p < rEnd && cp.charCodeAt(p) <= 32) p++;
+      const r2Start = p;
+      while (p < rEnd && cp.charCodeAt(p) > 32) p++;
+      const r2End = p;
       const radiusRef = Math.hypot(width, height) / Math.SQRT2;
-      let rx;
-      let ry;
+      let r1;
+      let r2;
       if (name === 'circle') {
-        rx = ry = parseLength(radiusTokens[0] || '50%', radiusRef);
+        r1 = r1Start < r1End ? parseLengthRange(cp, r1Start, r1End, radiusRef) : radiusRef * 0.5;
+        r2 = r1;
       } else {
-        rx = parseLength(radiusTokens[0] || '50%', width);
-        ry = parseLength(radiusTokens[1] || radiusTokens[0] || '50%', height);
+        r1 = r1Start < r1End ? parseLengthRange(cp, r1Start, r1End, width) : width * 0.5;
+        r2 = r2Start < r2End ? parseLengthRange(cp, r2Start, r2End, height) : r1;
+      }
+      let cx = width * 0.5;
+      let cy = height * 0.5;
+      if (atPos >= 0) {
+        let q = atPos + 2;
+        while (q < e && cp.charCodeAt(q) <= 32) q++;
+        const c1Start = q;
+        while (q < e && cp.charCodeAt(q) > 32) q++;
+        const c1End = q;
+        while (q < e && cp.charCodeAt(q) <= 32) q++;
+        const c2Start = q;
+        while (q < e && cp.charCodeAt(q) > 32) q++;
+        const c2End = q;
+        if (c1Start < c1End) {
+          cx = parseLengthRange(cp, c1Start, c1End, width);
+          cy = c2Start < c2End
+            ? parseLengthRange(cp, c2Start, c2End, height)
+            : parseLengthRange(cp, c1Start, c1End, height);
+        }
       }
       layerInfo.clipType = 1;
       layerInfo.clipCenterX = cx;
       layerInfo.clipCenterY = cy;
-      layerInfo.clipRadiusX = Math.max(rx, 0);
-      layerInfo.clipRadiusY = Math.max(ry, 0);
+      layerInfo.clipRadiusX = Math.max(r1, 0);
+      layerInfo.clipRadiusY = Math.max(r2, 0);
       return;
     }
+
+    const content = cp.slice(start + 1, end).trim();
 
     if (name === 'inset') {
       const roundSplit = content.split(/\s+round\s+/i);
@@ -280,7 +507,10 @@ export function createBackgroundSource({
       const bottom = parseLength(bottomToken, height);
       const left = parseLength(leftToken, width);
       layerInfo.clipType = 2;
-      layerInfo.clipInset = [left, top, width - right, height - bottom];
+      layerInfo.clipInset[0] = left;
+      layerInfo.clipInset[1] = top;
+      layerInfo.clipInset[2] = width - right;
+      layerInfo.clipInset[3] = height - bottom;
       layerInfo.clipInsetRadius = 0;
       if (roundSplit[1]) {
         const radiusToken = roundSplit[1].trim().split(/\s+/)[0];
@@ -306,97 +536,145 @@ export function createBackgroundSource({
     }
   }
 
+  function resetColorFilter(layerInfo) {
+    const m = layerInfo.colorMatrix;
+    m[0] = 1; m[1] = 0; m[2] = 0;
+    m[3] = 0; m[4] = 1; m[5] = 0;
+    m[6] = 0; m[7] = 0; m[8] = 1;
+    layerInfo.colorOffset[0] = 0;
+    layerInfo.colorOffset[1] = 0;
+    layerInfo.colorOffset[2] = 0;
+    layerInfo.filterBlur = 0;
+  }
+
   function parseFilter(f, layerInfo) {
+    if (!f || f === 'none') {
+      resetColorFilter(layerInfo);
+      return;
+    }
+    // 常见路径：只有 blur() 时无需颜色矩阵计算与临时分配
+    if (f.indexOf('blur(') === 0 && f.charAt(f.length - 1) === ')' && f.indexOf('(', 5) === -1) {
+      resetColorFilter(layerInfo);
+      layerInfo.filterBlur = Math.max(parseLengthRange(f, 5, f.length - 1, 1), 0);
+      return;
+    }
+    resetColorFilter(layerInfo);
     let matrix = identityMatrix();
     let offset = [0, 0, 0];
-    let blur = 0;
-    if (f && f !== 'none') {
-      const re = /([a-zA-Z-]+)\(([^)]*)\)/g;
-      let match;
-      while ((match = re.exec(f))) {
-        const name = match[1].toLowerCase();
-        const argText = match[2].trim();
-        if (name === 'blur') {
-          const value = parseLength(argText || '0', 1);
-          if (value > blur) blur = value;
-          continue;
-        }
-        if (name === 'hue-rotate') {
-          let rad;
-          if (argText.endsWith('rad')) rad = parseFloat(argText);
-          else if (argText.endsWith('turn')) rad = parseFloat(argText) * Math.PI * 2;
-          else rad = (parseFloat(argText) || 0) * (Math.PI / 180);
-          const filter = hueRotateFilter(rad);
-          const nextOffset = [
-            filter.m[0] * offset[0] + filter.m[1] * offset[1] + filter.m[2] * offset[2] + filter.b[0],
-            filter.m[3] * offset[0] + filter.m[4] * offset[1] + filter.m[5] * offset[2] + filter.b[1],
-            filter.m[6] * offset[0] + filter.m[7] * offset[1] + filter.m[8] * offset[2] + filter.b[2],
-          ];
-          matrix = multiplyMatrix(filter.m, matrix);
-          offset = nextOffset;
-          continue;
-        }
+    const re = /([a-zA-Z-]+)\(([^)]*)\)/g;
+    let match;
+    while ((match = re.exec(f))) {
+      const name = match[1].toLowerCase();
+      const argText = match[2].trim();
+      if (name === 'blur') {
+        const value = parseLength(argText || '0', 1);
+        if (value > layerInfo.filterBlur) layerInfo.filterBlur = value;
+        continue;
+      }
+      let filter = null;
+      if (name === 'hue-rotate') {
+        let rad;
+        if (argText.endsWith('rad')) rad = parseFloat(argText);
+        else if (argText.endsWith('turn')) rad = parseFloat(argText) * Math.PI * 2;
+        else rad = (parseFloat(argText) || 0) * (Math.PI / 180);
+        filter = hueRotateFilter(rad);
+      } else {
         let amount = argText === '' ? 1 : parseFloat(argText);
         if (!Number.isFinite(amount)) amount = 1;
         if (argText.endsWith('%')) amount /= 100;
-        let filter = null;
         if (name === 'brightness') filter = brightnessFilter(amount);
         else if (name === 'contrast') filter = contrastFilter(amount);
         else if (name === 'saturate') filter = saturateFilter(amount);
         else if (name === 'grayscale') filter = grayscaleFilter(amount);
         else if (name === 'sepia') filter = sepiaFilter(amount);
         else if (name === 'invert') filter = invertFilter(amount);
-        if (!filter) continue;
-        const nextOffset = [
-          filter.m[0] * offset[0] + filter.m[1] * offset[1] + filter.m[2] * offset[2] + filter.b[0],
-          filter.m[3] * offset[0] + filter.m[4] * offset[1] + filter.m[5] * offset[2] + filter.b[1],
-          filter.m[6] * offset[0] + filter.m[7] * offset[1] + filter.m[8] * offset[2] + filter.b[2],
-        ];
-        matrix = multiplyMatrix(filter.m, matrix);
-        offset = nextOffset;
       }
+      if (!filter) continue;
+      const nextOffset = [
+        filter.m[0] * offset[0] + filter.m[1] * offset[1] + filter.m[2] * offset[2] + filter.b[0],
+        filter.m[3] * offset[0] + filter.m[4] * offset[1] + filter.m[5] * offset[2] + filter.b[1],
+        filter.m[6] * offset[0] + filter.m[7] * offset[1] + filter.m[8] * offset[2] + filter.b[2],
+      ];
+      matrix = multiplyMatrix(filter.m, matrix);
+      offset = nextOffset;
     }
     for (let i = 0; i < 9; i++) layerInfo.colorMatrix[i] = matrix[i];
     layerInfo.colorOffset[0] = offset[0];
     layerInfo.colorOffset[1] = offset[1];
     layerInfo.colorOffset[2] = offset[2];
-    layerInfo.filterBlur = blur;
+  }
+
+  // 缓存图层布局盒，避免过渡期间每帧读取 offset* 强制布局；仅视口或内联布局变化时重新读取
+  const layoutCache = new WeakMap();
+  function getLayoutBox(el) {
+    const vw = getWidth();
+    const vh = getHeight();
+    const inline = `${el.style.width}|${el.style.height}|${el.style.left}|${el.style.top}`;
+    let box = layoutCache.get(el);
+    if (!box || box.vw !== vw || box.vh !== vh || box.inline !== inline) {
+      box = {
+        w: el.offsetWidth || vw,
+        h: el.offsetHeight || vh,
+        left: el.offsetLeft || 0,
+        top: el.offsetTop || 0,
+        vw,
+        vh,
+        inline,
+      };
+      layoutCache.set(el, box);
+    }
+    return box;
   }
 
   // 解析元素的 CSS 实时状态（布局盒、透明度、变换、裁剪、滤镜），供 WebGL 复现切换动画
   function applyStyleState(layerInfo, cs, el) {
     const opacity = parseFloat(cs.opacity);
     layerInfo.opacity = Number.isFinite(opacity) ? Math.min(Math.max(opacity, 0), 1) : 1;
-    layerInfo.layoutW = el.offsetWidth || getWidth();
-    layerInfo.layoutH = el.offsetHeight || getHeight();
-    layerInfo.layoutLeft = el.offsetLeft || 0;
-    layerInfo.layoutTop = el.offsetTop || 0;
+    const box = getLayoutBox(el);
+    layerInfo.layoutW = box.w;
+    layerInfo.layoutH = box.h;
+    layerInfo.layoutLeft = box.left;
+    layerInfo.layoutTop = box.top;
     parseTransform(cs, layerInfo);
     parseClipPath(cs.clipPath, layerInfo);
     parseFilter(cs.filter, layerInfo);
   }
 
+  const layerList = [];
+  const activeKeysScratch = new Set();
+  const slotsScratch = [];
+  const SLIDE_LAYER_CLASSES = ['.current-image', '.next-image', '.prev-image'];
+  function compareLayerOrder(a, b) {
+    return a.z - b.z || a.order - b.order;
+  }
+
+  function isRedundantCurrent(layer, layers) {
+    if (!layer.el.classList.contains('current-image')) return false;
+    for (let i = 0; i < layers.length; i++) {
+      const other = layers[i];
+      if (other !== layer && other.key === layer.key && other.opacity >= 0.999 && other.clipType === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // 读取当前背景可见图层（支持静态图、幻灯片切换中的多层动画、视频）
   function collectBackgroundLayers() {
+    layerList.length = 0;
     const layer = document.querySelector('.background-layer');
     if (!layer || layer.offsetParent === null) return null;
     const staticImg = layer.querySelector('img.static');
     if (isVisible(staticImg) && staticImg.complete && staticImg.naturalWidth > 0) {
       const src = staticImg.currentSrc || staticImg.src;
-      const info = createLayerInfo(staticImg, 'image', `img:${src}`);
-      applyStyleState(info, getComputedStyle(staticImg), staticImg);
-      return [info];
+      // 静态背景没有过渡动画，直接使用默认整屏布局，跳过每帧样式与布局读取
+      layerList.push(createLayerInfo(staticImg, 'image', `img:${src}`));
+      return layerList;
     }
     const slide = layer.querySelector('.slide');
     if (slide && isVisible(slide)) {
-      const els = [
-        slide.querySelector('.current-image'),
-        slide.querySelector('.next-image'),
-        slide.querySelector('.prev-image'),
-      ];
-      const layers = [];
-      for (let i = 0; i < els.length; i++) {
-        const el = els[i];
+      for (let i = 0; i < SLIDE_LAYER_CLASSES.length; i++) {
+        const el = slide.querySelector(SLIDE_LAYER_CLASSES[i]);
         if (!el || !el.complete || !el.naturalWidth) continue;
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden') continue;
@@ -408,18 +686,28 @@ export function createBackgroundSource({
         const z = parseInt(cs.zIndex, 10);
         info.z = Number.isFinite(z) ? z : 0;
         applyStyleState(info, cs, el);
-        layers.push(info);
+        layerList.push(info);
       }
-      if (layers.length) {
-        layers.sort((a, b) => a.z - b.z || a.order - b.order);
-        return layers;
+      if (layerList.length) {
+        layerList.sort(compareLayerOrder);
+        // 过渡期间 current-image 与上层 next-image 是同一张图且被完全覆盖，跳过可减少一层合成开销
+        let write = 0;
+        for (let i = 0; i < layerList.length; i++) {
+          const l = layerList[i];
+          if (!isRedundantCurrent(l, layerList)) {
+            layerList[write++] = l;
+          }
+        }
+        layerList.length = write;
+        return layerList;
       }
     }
     const video = layer.querySelector('#videoContainer video');
     if (isVisible(video) && video.readyState >= 2 && video.videoWidth > 0) {
       const src = video.currentSrc || video.src;
       attachVideoSync(video);
-      return [createLayerInfo(video, 'video', `video:${src}`)];
+      layerList.push(createLayerInfo(video, 'video', `video:${src}`));
+      return layerList;
     }
     return null;
   }
@@ -536,19 +824,91 @@ export function createBackgroundSource({
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  function buildStateKey(layers) {
-    let key = '';
-    for (let i = 0; i < layers.length; i++) {
+  function fillLayerState(l, out) {
+    out[0] = l.opacity;
+    out[1] = l.layoutW;
+    out[2] = l.layoutH;
+    out[3] = l.invX;
+    out[4] = l.invY;
+    out[5] = l.invZ;
+    out[6] = l.invW;
+    out[7] = l.biasX;
+    out[8] = l.biasY;
+    out[9] = l.clipType;
+    out[10] = l.clipCenterX;
+    out[11] = l.clipCenterY;
+    out[12] = l.clipRadiusX;
+    out[13] = l.clipRadiusY;
+    out[14] = l.clipInset[0];
+    out[15] = l.clipInset[1];
+    out[16] = l.clipInset[2];
+    out[17] = l.clipInset[3];
+    out[18] = l.clipInsetRadius;
+    out[19] = l.clipPolyCount;
+    for (let m = 0; m < 9; m++) out[20 + m] = l.colorMatrix[m];
+    out[29] = l.colorOffset[0];
+    out[30] = l.colorOffset[1];
+    out[31] = l.colorOffset[2];
+    out[32] = l.filterBlur;
+    const polyLen = MAX_POLY_POINTS * 2;
+    for (let p = 0; p < polyLen; p++) out[33 + p] = l.clipPoly[p];
+  }
+
+  // 比较当前图层状态与上一帧快照，返回是否需要重算背景场景
+  function layersStateChanged(layers) {
+    const count = layers.length;
+    let changed = count !== lastStateKeys.length;
+    for (let i = 0; i < count; i++) {
       const l = layers[i];
-      key += `${l.key}|${l.opacity.toFixed(3)}|${l.layoutW.toFixed(1)},${l.layoutH.toFixed(1)}|${l.invX.toFixed(4)},${l.invY.toFixed(4)},${l.invZ.toFixed(4)},${l.invW.toFixed(4)}|${l.biasX.toFixed(2)},${l.biasY.toFixed(2)}|${l.clipType},${l.clipCenterX.toFixed(1)},${l.clipCenterY.toFixed(1)},${l.clipRadiusX.toFixed(1)},${l.clipRadiusY.toFixed(1)},${l.clipInset[0].toFixed(1)},${l.clipInset[1].toFixed(1)},${l.clipInset[2].toFixed(1)},${l.clipInset[3].toFixed(1)},${l.clipInsetRadius.toFixed(1)},${l.clipPolyCount}`;
-      if (l.clipType === 3) {
-        for (let p = 0; p < l.clipPolyCount * 2; p++) key += `,${l.clipPoly[p].toFixed(1)}`;
+      fillLayerState(l, stateScratch);
+      if (!changed && l.key !== lastStateKeys[i]) changed = true;
+      let prev = lastStateValues[i];
+      if (!prev) {
+        prev = new Float64Array(STATE_FIELD_COUNT);
+        lastStateValues[i] = prev;
+        changed = true;
       }
-      key += `|`;
-      for (let m = 0; m < 9; m++) key += `${l.colorMatrix[m].toFixed(3)},`;
-      key += `${l.colorOffset[0].toFixed(3)},${l.colorOffset[1].toFixed(3)},${l.colorOffset[2].toFixed(3)}|${l.filterBlur.toFixed(2)};`;
+      let layerChanged = false;
+      for (let j = 0; j < STATE_FIELD_COUNT; j++) {
+        if (stateScratch[j] !== prev[j]) {
+          layerChanged = true;
+          break;
+        }
+      }
+      if (layerChanged) {
+        prev.set(stateScratch);
+        changed = true;
+      }
+      lastStateKeys[i] = l.key;
     }
-    return key;
+    if (count < lastStateKeys.length) {
+      lastStateKeys.length = count;
+      lastStateValues.length = count;
+      changed = true;
+    }
+    return changed;
+  }
+
+  // 预上传幻灯片中已加载的图片纹理（即使当前透明/隐藏），减少切换首帧上传卡顿
+  function preloadOneImage(el, activeKeys) {
+    if (!el || !el.complete || !el.naturalWidth) return;
+    const src = el.currentSrc || el.src;
+    if (!src || el.__bgPreloadedSrc === src) return;
+    el.__bgPreloadedSrc = src;
+    const key = `img:${src}`;
+    if (key === failedKey) return;
+    activeKeys.add(key);
+    const slot = getLayerSlot(key, activeKeys);
+    if (!slot || slot.key === key) return;
+    uploadLayerTexture(slot, { el, kind: 'image', key });
+  }
+
+  function preloadSlideLayers(activeKeys) {
+    const slide = document.querySelector('.background-layer .slide');
+    if (!slide || !isVisible(slide)) return;
+    preloadOneImage(slide.querySelector('.current-image'), activeKeys);
+    preloadOneImage(slide.querySelector('.next-image'), activeKeys);
+    preloadOneImage(slide.querySelector('.prev-image'), activeKeys);
   }
 
   function prepare() {
@@ -570,9 +930,11 @@ export function createBackgroundSource({
     if (!videoLayer && videoEl) detachVideoSync();
     const videoDirty = !!videoLayer && (videoFrameDirty || !videoHasSync);
 
-    const activeKeys = new Set();
+    const activeKeys = activeKeysScratch;
+    activeKeys.clear();
     for (let i = 0; i < layers.length; i++) activeKeys.add(layers[i].key);
-    const slots = [];
+    const slots = slotsScratch;
+    slots.length = 0;
     let needUpload = false;
     for (let i = 0; i < layers.length; i++) {
       const l = layers[i];
@@ -586,9 +948,10 @@ export function createBackgroundSource({
       }
     }
 
-    // 实时状态签名：切换动画期间变换/透明度/裁剪/滤镜逐帧变化，需要逐帧重算场景与模糊
-    const stateKey = buildStateKey(layers);
-    if (!needUpload && bgReady && stateKey === lastStateKey) return true;
+    // 实时状态快照：切换动画期间变换/透明度/裁剪/滤镜逐帧变化，需要逐帧重算场景与模糊
+    const stateChanged = layersStateChanged(layers);
+    preloadSlideLayers(activeKeys);
+    if (!needUpload && bgReady && !stateChanged) return true;
 
     if (needUpload) {
       for (let i = 0; i < layers.length; i++) {
@@ -612,15 +975,23 @@ export function createBackgroundSource({
     blurSigma = Math.sqrt(baseBlurSigma * baseBlurSigma + filterBlur * filterBlur);
     renderLayers(layers, slots);
     if (!blurBackground(blurSigma)) return false;
-    lastStateKey = stateKey;
     bgReady = true;
     return bgReady;
   }
 
   function resetForLayout() {
-    lastStateKey = '';
+    lastStateKeys = [];
+    lastStateValues = [];
     failedKey = '';
     bgReady = false;
+    const slide = document.querySelector('.background-layer .slide');
+    if (slide) {
+      const imgs = ['.current-image', '.next-image', '.prev-image'];
+      for (let i = 0; i < imgs.length; i++) {
+        const el = slide.querySelector(imgs[i]);
+        if (el) el.__bgPreloadedSrc = '';
+      }
+    }
     // 布局变化后背景纹理的裁剪映射需要重新计算，清空缓存键触发重新上传
     for (let i = 0; i < layerTextures.length; i++) {
       layerTextures[i].key = '';
