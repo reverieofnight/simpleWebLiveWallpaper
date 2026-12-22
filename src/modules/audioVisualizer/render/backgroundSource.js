@@ -1,217 +1,40 @@
 import { createTexture } from './glUtils';
+import { slideAnimationState } from '../../background/slideState';
 
 const MAX_POLY_POINTS = 12;
 
-function parseLength(value, reference) {
-  const text = String(value).trim();
-  if (text.endsWith('%')) return (parseFloat(text) / 100) * reference;
-  return parseFloat(text) || 0;
-}
-
-// 直接解析字符串区间内的长度值（px/%），避免 slice 产生临时字符串
-function parseLengthRange(text, start, end, reference) {
-  while (start < end && text.charCodeAt(start) <= 32) start++;
-  while (end > start && text.charCodeAt(end - 1) <= 32) end--;
-  if (start >= end) return 0;
-  let i = start;
-  let sign = 1;
-  if (text.charCodeAt(i) === 45) {
-    sign = -1;
-    i++;
-  } else if (text.charCodeAt(i) === 43) {
-    i++;
-  }
-  let value = 0;
-  let hasDigit = false;
-  while (i < end) {
-    const c = text.charCodeAt(i);
-    if (c >= 48 && c <= 57) {
-      value = value * 10 + (c - 48);
-      hasDigit = true;
-      i++;
-    } else {
-      break;
-    }
-  }
-  if (i < end && text.charCodeAt(i) === 46) {
-    i++;
-    let frac = 0.1;
-    while (i < end) {
-      const c = text.charCodeAt(i);
-      if (c >= 48 && c <= 57) {
-        value += (c - 48) * frac;
-        frac *= 0.1;
-        hasDigit = true;
-        i++;
-      } else {
-        break;
-      }
-    }
-  }
-  if (!hasDigit) return 0;
-  const result = sign * value;
-  if (i < end && text.charCodeAt(i) === 37) {
-    return (result / 100) * reference;
-  }
-  return result;
-}
-
-const numberScratch = new Float64Array(16);
-
-// 解析区间内的数字列表（逗号/空白分隔，支持负号与指数），结果写入复用缓冲区
-function parseNumbersRange(text, start, end, out, maxCount) {
-  let count = 0;
-  let i = start;
-  while (i < end && count < maxCount) {
-    let c = text.charCodeAt(i);
-    while (i < end && (c <= 32 || c === 44)) {
-      i++;
-      c = i < end ? text.charCodeAt(i) : 0;
-    }
-    if (i >= end) break;
-    let sign = 1;
-    c = text.charCodeAt(i);
-    if (c === 45) {
-      sign = -1;
-      i++;
-    } else if (c === 43) {
-      i++;
-    }
-    let value = 0;
-    let hasDigit = false;
-    while (i < end) {
-      c = text.charCodeAt(i);
-      if (c >= 48 && c <= 57) {
-        value = value * 10 + (c - 48);
-        hasDigit = true;
-        i++;
-      } else {
-        break;
-      }
-    }
-    if (i < end && text.charCodeAt(i) === 46) {
-      i++;
-      let frac = 0.1;
-      while (i < end) {
-        c = text.charCodeAt(i);
-        if (c >= 48 && c <= 57) {
-          value += (c - 48) * frac;
-          frac *= 0.1;
-          hasDigit = true;
-          i++;
-        } else {
-          break;
-        }
-      }
-    }
-    if (hasDigit && i < end && (text.charCodeAt(i) === 101 || text.charCodeAt(i) === 69)) {
-      let j = i + 1;
-      let expSign = 1;
-      if (j < end && (text.charCodeAt(j) === 45 || text.charCodeAt(j) === 43)) {
-        if (text.charCodeAt(j) === 45) expSign = -1;
-        j++;
-      }
-      let exp = 0;
-      let expDigit = false;
-      while (j < end) {
-        c = text.charCodeAt(j);
-        if (c >= 48 && c <= 57) {
-          exp = exp * 10 + (c - 48);
-          expDigit = true;
-          j++;
-        } else {
-          break;
-        }
-      }
-      if (expDigit) {
-        value *= Math.pow(10, expSign * exp);
-        i = j;
-      }
-    }
-    if (hasDigit) {
-      out[count++] = sign * value;
-    } else {
-      i++;
-    }
-  }
-  return count;
-}
-
-function identityMatrix() {
-  return [1, 0, 0, 0, 1, 0, 0, 0, 1];
-}
-
-function multiplyMatrix(a, b) {
-  const out = new Array(9);
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      out[row * 3 + col] =
-        a[row * 3] * b[col] +
-        a[row * 3 + 1] * b[3 + col] +
-        a[row * 3 + 2] * b[6 + col];
-    }
-  }
-  return out;
-}
-
-// 颜色滤镜矩阵构造（均为 row-major，out = M * c + b）
-function brightnessFilter(amount) {
-  return { m: [amount, 0, 0, 0, amount, 0, 0, 0, amount], b: [0, 0, 0] };
-}
-
-function contrastFilter(amount) {
-  const offset = 0.5 * (1 - amount);
-  return { m: [amount, 0, 0, 0, amount, 0, 0, 0, amount], b: [offset, offset, offset] };
-}
-
-function saturateFilter(amount) {
-  const lr = 0.2126;
-  const lg = 0.7152;
-  const lb = 0.0722;
-  const inv = 1 - amount;
-  return {
-    m: [
-      inv * lr + amount, inv * lg, inv * lb,
-      inv * lr, inv * lg + amount, inv * lb,
-      inv * lr, inv * lg, inv * lb + amount,
-    ],
-    b: [0, 0, 0],
+// CSS ease 缓动（cubic-bezier(0.25, 0.1, 0.25, 1)）查找表，供已知切换动画直接按进度计算参数
+const EASE_TABLE_SIZE = 1024;
+const easeTable = new Float32Array(EASE_TABLE_SIZE + 1);
+(function buildEaseTable() {
+  const x1 = 0.25;
+  const y1 = 0.1;
+  const x2 = 0.25;
+  const y2 = 1;
+  const sample = (u, p1, p2) => {
+    const inv = 1 - u;
+    return 3 * inv * inv * u * p1 + 3 * inv * u * u * p2 + u * u * u;
   };
-}
+  for (let i = 0; i <= EASE_TABLE_SIZE; i++) {
+    const target = i / EASE_TABLE_SIZE;
+    let lo = 0;
+    let hi = 1;
+    for (let k = 0; k < 20; k++) {
+      const mid = (lo + hi) / 2;
+      if (sample(mid, x1, x2) < target) lo = mid;
+      else hi = mid;
+    }
+    easeTable[i] = sample((lo + hi) / 2, y1, y2);
+  }
+})();
 
-function grayscaleFilter(amount) {
-  return saturateFilter(1 - amount);
-}
-
-function sepiaFilter(amount) {
-  const inv = 1 - amount;
-  const a = amount;
-  return {
-    m: [
-      inv + a * 0.393, a * 0.769, a * 0.189,
-      a * 0.349, inv + a * 0.686, a * 0.168,
-      a * 0.272, a * 0.534, inv + a * 0.131,
-    ],
-    b: [0, 0, 0],
-  };
-}
-
-function hueRotateFilter(rad) {
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  return {
-    m: [
-      0.213 + cos * 0.787 - sin * 0.213, 0.715 - cos * 0.715 - sin * 0.715, 0.072 - cos * 0.072 + sin * 0.928,
-      0.213 - cos * 0.213 + sin * 0.143, 0.715 + cos * 0.285 + sin * 0.14, 0.072 - cos * 0.072 - sin * 0.283,
-      0.213 - cos * 0.213 - sin * 0.787, 0.715 - cos * 0.715 + sin * 0.715, 0.072 + cos * 0.928 + sin * 0.072,
-    ],
-    b: [0, 0, 0],
-  };
-}
-
-function invertFilter(amount) {
-  const scale = 1 - 2 * amount;
-  return { m: [scale, 0, 0, 0, scale, 0, 0, 0, scale], b: [amount, amount, amount] };
+function easeProgress(progress) {
+  if (progress <= 0) return 0;
+  if (progress >= 1) return 1;
+  const f = progress * EASE_TABLE_SIZE;
+  const i = Math.floor(f);
+  const frac = f - i;
+  return easeTable[i] + (easeTable[i + 1] - easeTable[i]) * frac;
 }
 
 // 背景采集：读取 DOM 实时状态（静态图、幻灯片切换多层、视频），维护纹理缓存与视频帧同步
@@ -239,10 +62,6 @@ export function createBackgroundSource({
   let videoSyncHandle = 0;
   let videoFrameDirty = false;
   let videoHasSync = false;
-
-  function isVisible(el) {
-    return !!(el && el.offsetParent !== null && el.getClientRects().length > 0);
-  }
 
   function detachVideoSync() {
     if (videoEl && videoSyncHandle && typeof videoEl.cancelVideoFrameCallback === 'function') {
@@ -346,368 +165,163 @@ export function createBackgroundSource({
     return info;
   }
 
-  function parseTransform(cs, layerInfo) {
-    const width = layerInfo.layoutW;
-    const height = layerInfo.layoutH;
-    let a = 1;
-    let b = 0;
-    let c = 0;
-    let d = 1;
-    let tx = 0;
-    let ty = 0;
-    const t = cs.transform;
-    if (t && t !== 'none') {
-      if (t.startsWith('matrix(')) {
-        const count = parseNumbersRange(t, 7, t.length - 1, numberScratch, 6);
-        if (count === 6) {
-          a = numberScratch[0];
-          b = numberScratch[1];
-          c = numberScratch[2];
-          d = numberScratch[3];
-          tx = numberScratch[4];
-          ty = numberScratch[5];
-        }
-      } else if (t.startsWith('matrix3d(')) {
-        const count = parseNumbersRange(t, 9, t.length - 1, numberScratch, 16);
-        if (count === 16) {
-          a = numberScratch[0];
-          b = numberScratch[1];
-          c = numberScratch[4];
-          d = numberScratch[5];
-          tx = numberScratch[12];
-          ty = numberScratch[13];
-        }
-      }
-    }
-    // 解析 transform-origin（默认元素中心），让新动画使用任意原点也能自动还原
-    let ox = width / 2;
-    let oy = height / 2;
-    const originText = cs.transformOrigin;
-    if (originText && originText !== 'none') {
-      const len = originText.length;
-      let i = 0;
-      while (i < len && originText.charCodeAt(i) <= 32) i++;
-      const s1 = i;
-      while (i < len && originText.charCodeAt(i) > 32) i++;
-      const e1 = i;
-      while (i < len && originText.charCodeAt(i) <= 32) i++;
-      const s2 = i;
-      while (i < len && originText.charCodeAt(i) > 32) i++;
-      const e2 = i;
-      if (s1 < e1 && s2 < e2) {
-        ox = parseLengthRange(originText, s1, e1, width);
-        oy = parseLengthRange(originText, s2, e2, height);
-      }
-    }
+
+  const layerList = [];
+  const activeKeysScratch = new Set();
+  const slotsScratch = [];
+
+  function applyFastTransform(info, a, b, c, d, tx, ty) {
+    const w = info.layoutW;
+    const h = info.layoutH;
     const det = a * d - b * c || 1;
     const ia = d / det;
     const ib = -b / det;
     const ic = -c / det;
     const id = a / det;
-    // 屏幕坐标 S = M*(L - O) + O + T + 布局偏移 P，反推 L = M^-1*S + bias
-    const qx = layerInfo.layoutLeft + tx + ox;
-    const qy = layerInfo.layoutTop + ty + oy;
-    layerInfo.invX = ia;
-    layerInfo.invY = ib;
-    layerInfo.invZ = ic;
-    layerInfo.invW = id;
-    layerInfo.biasX = ox - (ia * qx + ic * qy);
-    layerInfo.biasY = oy - (ib * qx + id * qy);
+    const ox = w / 2;
+    const oy = h / 2;
+    const qx = tx + ox;
+    const qy = ty + oy;
+    info.invX = ia;
+    info.invY = ib;
+    info.invZ = ic;
+    info.invW = id;
+    info.biasX = ox - (ia * qx + ic * qy);
+    info.biasY = oy - (ib * qx + id * qy);
   }
 
-  function parseClipPath(cp, layerInfo) {
-    const width = layerInfo.layoutW;
-    const height = layerInfo.layoutH;
-    layerInfo.clipType = 0;
-    if (!cp || cp === 'none') return;
-    const start = cp.indexOf('(');
-    const end = cp.lastIndexOf(')');
-    if (start < 0 || end <= start) return;
-    const name = cp.slice(0, start).trim().toLowerCase();
+  function addFastLayer(el, opacity, z, order) {
+    if (!el || !el.complete || !el.naturalWidth) return false;
+    const src = el.currentSrc || el.src;
+    if (!src) return false;
+    const info = createLayerInfo(el, 'image', `img:${src}`);
+    info.opacity = opacity;
+    info.z = z;
+    info.order = order;
+    layerList.push(info);
+    return true;
+  }
 
-    if (name === 'circle' || name === 'ellipse') {
-      // 直接在原字符串区间解析，避免每帧 slice / 正则匹配产生临时数组和字符串
-      let s = start + 1;
-      let e = end;
-      while (s < e && cp.charCodeAt(s) <= 32) s++;
-      while (e > s && cp.charCodeAt(e - 1) <= 32) e--;
-      let atPos = -1;
-      for (let i = s; i + 1 < e; i++) {
-        const c1 = cp.charCodeAt(i);
-        const c2 = cp.charCodeAt(i + 1);
-        if (
-          (c1 === 97 || c1 === 65) && (c2 === 116 || c2 === 84) &&
-          i > s && cp.charCodeAt(i - 1) <= 32 &&
-          (i + 2 >= e || cp.charCodeAt(i + 2) <= 32)
-        ) {
-          atPos = i;
-          break;
+  // 已知切换动画的快路径：直接按共享状态与动画进度生成图层，跳过 DOM 样式读取与 CSS 解析
+  function collectFastSlideLayers(slide) {
+    const state = slideAnimationState;
+    if (!state.active || !state.animation || !(state.duration > 0)) return false;
+    const elapsed = (performance.now() - state.startTime) / (state.duration * 1000);
+    const progress = elapsed <= 0 ? 0 : elapsed >= 1 ? 1 : elapsed;
+    const e = easeProgress(progress);
+    const w = getWidth();
+    const h = getHeight();
+    layerList.length = 0;
+
+    if (state.animation === 'fadeIn') {
+      const currentEl = slide.querySelector('.current-image');
+      if (e > 0.001) {
+        if (!addFastLayer(currentEl, e, 0, 0)) return false;
+      }
+      return true;
+    }
+
+    const prevEl = slide.querySelector('.prev-image');
+    const nextEl = slide.querySelector('.next-image');
+    switch (state.animation) {
+      case 'fade': {
+        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
+        const prevOpacity = 1 - e;
+        if (prevOpacity > 0.001) {
+          if (!addFastLayer(prevEl, prevOpacity, 2, 0)) return false;
         }
-      }
-      const rEnd = atPos >= 0 ? atPos : e;
-      let p = s;
-      while (p < rEnd && cp.charCodeAt(p) <= 32) p++;
-      const r1Start = p;
-      while (p < rEnd && cp.charCodeAt(p) > 32) p++;
-      const r1End = p;
-      while (p < rEnd && cp.charCodeAt(p) <= 32) p++;
-      const r2Start = p;
-      while (p < rEnd && cp.charCodeAt(p) > 32) p++;
-      const r2End = p;
-      const radiusRef = Math.hypot(width, height) / Math.SQRT2;
-      let r1;
-      let r2;
-      if (name === 'circle') {
-        r1 = r1Start < r1End ? parseLengthRange(cp, r1Start, r1End, radiusRef) : radiusRef * 0.5;
-        r2 = r1;
-      } else {
-        r1 = r1Start < r1End ? parseLengthRange(cp, r1Start, r1End, width) : width * 0.5;
-        r2 = r2Start < r2End ? parseLengthRange(cp, r2Start, r2End, height) : r1;
-      }
-      let cx = width * 0.5;
-      let cy = height * 0.5;
-      if (atPos >= 0) {
-        let q = atPos + 2;
-        while (q < e && cp.charCodeAt(q) <= 32) q++;
-        const c1Start = q;
-        while (q < e && cp.charCodeAt(q) > 32) q++;
-        const c1End = q;
-        while (q < e && cp.charCodeAt(q) <= 32) q++;
-        const c2Start = q;
-        while (q < e && cp.charCodeAt(q) > 32) q++;
-        const c2End = q;
-        if (c1Start < c1End) {
-          cx = parseLengthRange(cp, c1Start, c1End, width);
-          cy = c2Start < c2End
-            ? parseLengthRange(cp, c2Start, c2End, height)
-            : parseLengthRange(cp, c1Start, c1End, height);
-        }
-      }
-      layerInfo.clipType = 1;
-      layerInfo.clipCenterX = cx;
-      layerInfo.clipCenterY = cy;
-      layerInfo.clipRadiusX = Math.max(r1, 0);
-      layerInfo.clipRadiusY = Math.max(r2, 0);
-      return;
-    }
-
-    const content = cp.slice(start + 1, end).trim();
-
-    if (name === 'inset') {
-      const roundSplit = content.split(/\s+round\s+/i);
-      const rectTokens = roundSplit[0].trim().split(/\s+/).filter(Boolean);
-      const [topToken, rightToken, bottomToken, leftToken] = (() => {
-        if (rectTokens.length === 1) return [rectTokens[0], rectTokens[0], rectTokens[0], rectTokens[0]];
-        if (rectTokens.length === 2) return [rectTokens[0], rectTokens[1], rectTokens[0], rectTokens[1]];
-        if (rectTokens.length === 3) return [rectTokens[0], rectTokens[1], rectTokens[2], rectTokens[1]];
-        return [rectTokens[0], rectTokens[1], rectTokens[2], rectTokens[3]];
-      })();
-      const top = parseLength(topToken, height);
-      const right = parseLength(rightToken, width);
-      const bottom = parseLength(bottomToken, height);
-      const left = parseLength(leftToken, width);
-      layerInfo.clipType = 2;
-      layerInfo.clipInset[0] = left;
-      layerInfo.clipInset[1] = top;
-      layerInfo.clipInset[2] = width - right;
-      layerInfo.clipInset[3] = height - bottom;
-      layerInfo.clipInsetRadius = 0;
-      if (roundSplit[1]) {
-        const radiusToken = roundSplit[1].trim().split(/\s+/)[0];
-        layerInfo.clipInsetRadius = Math.max(parseLength(radiusToken, Math.min(width, height)), 0);
-      }
-      return;
-    }
-
-    if (name === 'polygon') {
-      let body = content;
-      const prefixMatch = body.match(/^(nonzero|evenodd)\s*,\s*/i);
-      if (prefixMatch) body = body.slice(prefixMatch[0].length);
-      const points = body.split(',').map((item) => item.trim()).filter(Boolean);
-      const count = Math.min(points.length, MAX_POLY_POINTS);
-      for (let i = 0; i < count; i++) {
-        const tokens = points[i].split(/\s+/).filter(Boolean);
-        if (tokens.length < 2) continue;
-        layerInfo.clipPoly[i * 2] = parseLength(tokens[0], width);
-        layerInfo.clipPoly[i * 2 + 1] = parseLength(tokens[1], height);
-      }
-      layerInfo.clipType = 3;
-      layerInfo.clipPolyCount = count;
-    }
-  }
-
-  function resetColorFilter(layerInfo) {
-    const m = layerInfo.colorMatrix;
-    m[0] = 1; m[1] = 0; m[2] = 0;
-    m[3] = 0; m[4] = 1; m[5] = 0;
-    m[6] = 0; m[7] = 0; m[8] = 1;
-    layerInfo.colorOffset[0] = 0;
-    layerInfo.colorOffset[1] = 0;
-    layerInfo.colorOffset[2] = 0;
-    layerInfo.filterBlur = 0;
-  }
-
-  function parseFilter(f, layerInfo) {
-    if (!f || f === 'none') {
-      resetColorFilter(layerInfo);
-      return;
-    }
-    // 常见路径：只有 blur() 时无需颜色矩阵计算与临时分配
-    if (f.indexOf('blur(') === 0 && f.charAt(f.length - 1) === ')' && f.indexOf('(', 5) === -1) {
-      resetColorFilter(layerInfo);
-      layerInfo.filterBlur = Math.max(parseLengthRange(f, 5, f.length - 1, 1), 0);
-      return;
-    }
-    resetColorFilter(layerInfo);
-    let matrix = identityMatrix();
-    let offset = [0, 0, 0];
-    const re = /([a-zA-Z-]+)\(([^)]*)\)/g;
-    let match;
-    while ((match = re.exec(f))) {
-      const name = match[1].toLowerCase();
-      const argText = match[2].trim();
-      if (name === 'blur') {
-        const value = parseLength(argText || '0', 1);
-        if (value > layerInfo.filterBlur) layerInfo.filterBlur = value;
-        continue;
-      }
-      let filter = null;
-      if (name === 'hue-rotate') {
-        let rad;
-        if (argText.endsWith('rad')) rad = parseFloat(argText);
-        else if (argText.endsWith('turn')) rad = parseFloat(argText) * Math.PI * 2;
-        else rad = (parseFloat(argText) || 0) * (Math.PI / 180);
-        filter = hueRotateFilter(rad);
-      } else {
-        let amount = argText === '' ? 1 : parseFloat(argText);
-        if (!Number.isFinite(amount)) amount = 1;
-        if (argText.endsWith('%')) amount /= 100;
-        if (name === 'brightness') filter = brightnessFilter(amount);
-        else if (name === 'contrast') filter = contrastFilter(amount);
-        else if (name === 'saturate') filter = saturateFilter(amount);
-        else if (name === 'grayscale') filter = grayscaleFilter(amount);
-        else if (name === 'sepia') filter = sepiaFilter(amount);
-        else if (name === 'invert') filter = invertFilter(amount);
-      }
-      if (!filter) continue;
-      const nextOffset = [
-        filter.m[0] * offset[0] + filter.m[1] * offset[1] + filter.m[2] * offset[2] + filter.b[0],
-        filter.m[3] * offset[0] + filter.m[4] * offset[1] + filter.m[5] * offset[2] + filter.b[1],
-        filter.m[6] * offset[0] + filter.m[7] * offset[1] + filter.m[8] * offset[2] + filter.b[2],
-      ];
-      matrix = multiplyMatrix(filter.m, matrix);
-      offset = nextOffset;
-    }
-    for (let i = 0; i < 9; i++) layerInfo.colorMatrix[i] = matrix[i];
-    layerInfo.colorOffset[0] = offset[0];
-    layerInfo.colorOffset[1] = offset[1];
-    layerInfo.colorOffset[2] = offset[2];
-  }
-
-  // 缓存图层布局盒，避免过渡期间每帧读取 offset* 强制布局；仅视口或内联布局变化时重新读取
-  const layoutCache = new WeakMap();
-  function getLayoutBox(el) {
-    const vw = getWidth();
-    const vh = getHeight();
-    const inline = `${el.style.width}|${el.style.height}|${el.style.left}|${el.style.top}`;
-    let box = layoutCache.get(el);
-    if (!box || box.vw !== vw || box.vh !== vh || box.inline !== inline) {
-      box = {
-        w: el.offsetWidth || vw,
-        h: el.offsetHeight || vh,
-        left: el.offsetLeft || 0,
-        top: el.offsetTop || 0,
-        vw,
-        vh,
-        inline,
-      };
-      layoutCache.set(el, box);
-    }
-    return box;
-  }
-
-  // 解析元素的 CSS 实时状态（布局盒、透明度、变换、裁剪、滤镜），供 WebGL 复现切换动画
-  function applyStyleState(layerInfo, cs, el) {
-    const opacity = parseFloat(cs.opacity);
-    layerInfo.opacity = Number.isFinite(opacity) ? Math.min(Math.max(opacity, 0), 1) : 1;
-    const box = getLayoutBox(el);
-    layerInfo.layoutW = box.w;
-    layerInfo.layoutH = box.h;
-    layerInfo.layoutLeft = box.left;
-    layerInfo.layoutTop = box.top;
-    parseTransform(cs, layerInfo);
-    parseClipPath(cs.clipPath, layerInfo);
-    parseFilter(cs.filter, layerInfo);
-  }
-
-  const layerList = [];
-  const activeKeysScratch = new Set();
-  const slotsScratch = [];
-  const SLIDE_LAYER_CLASSES = ['.current-image', '.next-image', '.prev-image'];
-  function compareLayerOrder(a, b) {
-    return a.z - b.z || a.order - b.order;
-  }
-
-  function isRedundantCurrent(layer, layers) {
-    if (!layer.el.classList.contains('current-image')) return false;
-    for (let i = 0; i < layers.length; i++) {
-      const other = layers[i];
-      if (other !== layer && other.key === layer.key && other.opacity >= 0.999 && other.clipType === 0) {
         return true;
       }
+      case 'slideLeft': {
+        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
+        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
+        applyFastTransform(layerList[0], 1, 0, 0, 1, w * (1 - e), 0);
+        applyFastTransform(layerList[1], 1, 0, 0, 1, -w * e, 0);
+        return true;
+      }
+      case 'slideUp': {
+        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
+        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
+        applyFastTransform(layerList[0], 1, 0, 0, 1, 0, h * (1 - e));
+        applyFastTransform(layerList[1], 1, 0, 0, 1, 0, -h * e);
+        return true;
+      }
+      case 'cover': {
+        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
+        if (!addFastLayer(nextEl, 1, 3, 1)) return false;
+        applyFastTransform(layerList[1], 1, 0, 0, 1, w * (1 - e), 0);
+        return true;
+      }
+      case 'wipe': {
+        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
+        if (!addFastLayer(nextEl, 1, 3, 1)) return false;
+        const radiusRef = Math.hypot(w, h) / Math.SQRT2;
+        const next = layerList[1];
+        next.clipType = 1;
+        next.clipCenterX = w / 2;
+        next.clipCenterY = h / 2;
+        next.clipRadiusX = radiusRef * e;
+        next.clipRadiusY = radiusRef * e;
+        return true;
+      }
+      case 'zoomOut': {
+        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
+        const prevOpacity = 1 - e;
+        if (prevOpacity > 0.001) {
+          if (!addFastLayer(prevEl, prevOpacity, 2, 0)) return false;
+          const scale = 1 + 0.15 * e;
+          applyFastTransform(layerList[1], scale, 0, 0, scale, 0, 0);
+        }
+        return true;
+      }
+      case 'focus': {
+        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
+        layerList[0].filterBlur = 8 * (1 - e);
+        return true;
+      }
+      default:
+        return false;
     }
-    return false;
   }
 
-  // 读取当前背景可见图层（支持静态图、幻灯片切换中的多层动画、视频）
+  // 读取当前背景可见图层（纯状态驱动：静态图、幻灯片状态、视频）
   function collectBackgroundLayers() {
     layerList.length = 0;
     const layer = document.querySelector('.background-layer');
-    if (!layer || layer.offsetParent === null) return null;
+    if (!layer || layer.style.display === 'none') return null;
     const staticImg = layer.querySelector('img.static');
-    if (isVisible(staticImg) && staticImg.complete && staticImg.naturalWidth > 0) {
+    if (staticImg && staticImg.style.display !== 'none' && staticImg.complete && staticImg.naturalWidth > 0) {
       const src = staticImg.currentSrc || staticImg.src;
-      // 静态背景没有过渡动画，直接使用默认整屏布局，跳过每帧样式与布局读取
-      layerList.push(createLayerInfo(staticImg, 'image', `img:${src}`));
-      return layerList;
-    }
-    const slide = layer.querySelector('.slide');
-    if (slide && isVisible(slide)) {
-      for (let i = 0; i < SLIDE_LAYER_CLASSES.length; i++) {
-        const el = slide.querySelector(SLIDE_LAYER_CLASSES[i]);
-        if (!el || !el.complete || !el.naturalWidth) continue;
-        const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-        const opacity = parseFloat(cs.opacity);
-        if (!(opacity > 0.001)) continue;
-        const src = el.currentSrc || el.src;
-        const info = createLayerInfo(el, 'image', `img:${src}`);
-        info.order = i;
-        const z = parseInt(cs.zIndex, 10);
-        info.z = Number.isFinite(z) ? z : 0;
-        applyStyleState(info, cs, el);
-        layerList.push(info);
-      }
-      if (layerList.length) {
-        layerList.sort(compareLayerOrder);
-        // 过渡期间 current-image 与上层 next-image 是同一张图且被完全覆盖，跳过可减少一层合成开销
-        let write = 0;
-        for (let i = 0; i < layerList.length; i++) {
-          const l = layerList[i];
-          if (!isRedundantCurrent(l, layerList)) {
-            layerList[write++] = l;
-          }
-        }
-        layerList.length = write;
+      if (src) {
+        layerList.push(createLayerInfo(staticImg, 'image', `img:${src}`));
         return layerList;
       }
     }
-    const video = layer.querySelector('#videoContainer video');
-    if (isVisible(video) && video.readyState >= 2 && video.videoWidth > 0) {
-      const src = video.currentSrc || video.src;
-      attachVideoSync(video);
-      layerList.push(createLayerInfo(video, 'video', `video:${src}`));
-      return layerList;
+    const slide = layer.querySelector('.slide');
+    if (slide && slide.style.display !== 'none') {
+      if (collectFastSlideLayers(slide)) {
+        return layerList.length ? layerList : null;
+      }
+      // 空闲状态：只显示当前图片
+      const currentEl = slide.querySelector('.current-image');
+      if (currentEl && currentEl.complete && currentEl.naturalWidth > 0) {
+        const src = currentEl.currentSrc || currentEl.src;
+        if (src) {
+          layerList.push(createLayerInfo(currentEl, 'image', `img:${src}`));
+          return layerList;
+        }
+      }
+      return null;
+    }
+    const videoContainer = layer.querySelector('#videoContainer');
+    if (videoContainer && videoContainer.style.display !== 'none') {
+      const video = videoContainer.querySelector('video');
+      if (video && video.readyState >= 2 && video.videoWidth > 0) {
+        const src = video.currentSrc || video.src;
+        attachVideoSync(video);
+        layerList.push(createLayerInfo(video, 'video', `video:${src}`));
+        return layerList;
+      }
     }
     return null;
   }
@@ -905,7 +519,7 @@ export function createBackgroundSource({
 
   function preloadSlideLayers(activeKeys) {
     const slide = document.querySelector('.background-layer .slide');
-    if (!slide || !isVisible(slide)) return;
+    if (!slide || slide.style.display === 'none') return;
     preloadOneImage(slide.querySelector('.current-image'), activeKeys);
     preloadOneImage(slide.querySelector('.next-image'), activeKeys);
     preloadOneImage(slide.querySelector('.prev-image'), activeKeys);

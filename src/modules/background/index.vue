@@ -13,6 +13,7 @@
 <script setup>
 import { useStore } from '@/pinia';
 import { ref, watch, nextTick, computed, onMounted } from 'vue';
+import { slideAnimationState, clearSlideAnimationState } from './slideState';
 const store = useStore();
 const backgroundType = computed(() => store.bgSet.backgroundType)
 const filePath = computed(() => store.bgSet.filePath)
@@ -199,6 +200,7 @@ function onTransitionEnd() {
 	switchCleanup = null;
 	switchAnimating = false;
 	switchTimer = null;
+	clearSlideAnimationState();
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';
 	preRef.value.style.transform = '';
@@ -373,15 +375,23 @@ function focus(){
 	switchCleanup = onTransitionEnd;
 	nextRef.value.addEventListener('transitionend', onTransitionEnd, { once: true });
 }
-/** 随机选择一种动画效果执行 */
+/** 随机选择一种动画效果 */
+const SLIDE_ANIMATIONS = ['fade','slideLeft','slideUp','zoomOut','focus','cover','wipe'];
 function random(){
-	let animationList = ['fade','slideLeft','slideUp','zoomOut','focus','cover','wipe'];
-	let index = Math.round((animationList.length - 1) * Math.random());
-	chooseAnimation(animationList[index]);
+	let index = Math.round((SLIDE_ANIMATIONS.length - 1) * Math.random());
+	return SLIDE_ANIMATIONS[index];
 }
-/** 根据配置名称派发对应的动画 */
+/** 根据配置名称派发对应的动画，并写入共享动画状态供可视化 WebGL 读取 */
 function chooseAnimation(value){
-	switch(value){
+	let animation = value === 'random' ? random() : value;
+	if(!SLIDE_ANIMATIONS.includes(animation)){
+		animation = 'fade';
+	}
+	slideAnimationState.active = true;
+	slideAnimationState.animation = animation;
+	slideAnimationState.startTime = performance.now();
+	slideAnimationState.duration = DURATION;
+	switch(animation){
 		case 'fade':
 			fade();
 			break;
@@ -403,15 +413,11 @@ function chooseAnimation(value){
 		case 'wipe':
 			wipe();
 			break;
-		case 'random':
-			random();
-			break;
-		default :
-			fade();
 	}
 }
 /** 统一动画入口：清理旧动画→首次黑暗淡入→派发切换动画 */
 function handler() {
+	clearSlideAnimationState();
 	// 取消正在进行的动画、定时器和transitionend监听
 	if(switchTimer){
 		clearTimeout(switchTimer);
@@ -450,10 +456,15 @@ function handler() {
 		currentRef.value.style.opacity = '0';
 		// 强制浏览器回流，让上面的 opacity=0 先生效，再设置 opacity=1 才能触发过渡动画
 		void currentRef.value.offsetHeight;
+		slideAnimationState.active = true;
+		slideAnimationState.animation = 'fadeIn';
+		slideAnimationState.startTime = performance.now();
+		slideAnimationState.duration = 1;
 		currentRef.value.style.transition = 'opacity 1s ease';
 		currentRef.value.style.opacity = '1';
 		currentRef.value.addEventListener('transitionend', () => {
 			currentRef.value.style.transition = '';
+			clearSlideAnimationState();
 			// 首次淡入结束，解锁在线壁纸切换
 			onlineSwitching = false;
 			store.bgSet.onlineLoading = false;
@@ -794,6 +805,7 @@ function destroySlide() {
 	switchAnimating = false;
 	onlineSwitching = false;
 	onlinePrefetch = null;
+	clearSlideAnimationState();
 	store.bgSet.slideSwitching = false;
 	if(onlineErrorTimer){
 		clearTimeout(onlineErrorTimer);
@@ -978,17 +990,33 @@ function handleSwitchAnimationChange(val) {
 		nextRef.value?.removeEventListener('transitionend', switchCleanup);
 		switchCleanup = null;
 	}
+	// 中断正在进行的动画：清空共享动画状态与切换锁，避免可视化残留旧动画帧
+	clearSlideAnimationState();
+	slideSwitching = false;
+	switchAnimating = false;
+	onlineSwitching = false;
+	store.bgSet.onlineLoading = false;
+	updateSwitchingFlag();
 	preRef.value.style.transition = 'none';
 	nextRef.value.style.transition = 'none';
+	currentRef.value.style.transition = 'none';
 	preRef.value.style.transform = '';
 	nextRef.value.style.transform = '';
+	currentRef.value.style.transform = '';
 	preRef.value.style.filter = '';
 	nextRef.value.style.filter = '';
-	preRef.value.style.opacity = '';
-	nextRef.value.style.opacity = '';
+	currentRef.value.style.filter = '';
+	preRef.value.style.clipPath = '';
+	nextRef.value.style.clipPath = '';
+	preRef.value.style.zIndex = '';
+	nextRef.value.style.zIndex = '';
+	preRef.value.style.opacity = '0';
+	nextRef.value.style.opacity = '0';
+	currentRef.value.style.opacity = '1';
 	void preRef.value.offsetHeight;
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';
+	currentRef.value.style.transition = '';
 	initSlide();
 }
 onMounted(() => {
