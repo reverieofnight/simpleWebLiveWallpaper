@@ -5,7 +5,7 @@
     <audioVisualizerModule ref="audioVisualizerModuleRef" />
     <weatherModule ref="weatherModuleRef" />
     <div class="control-panel" >
-      <button v-if="backgroundType === 'slide'" class="button" :disabled="onlineLoading" @click="handleClickNext">{{ onlineLoading ? '获取中' : '下一张' }}</button>
+      <button v-if="backgroundType === 'slide'" class="button" :disabled="onlineLoading || slideSwitching" @click="handleClickNext">{{ onlineLoading ? '获取中' : (slideSwitching ? '切换中' : '下一张') }}</button>
       <button v-if="showWeather" class="button" @click="handleUpdateWeather">更新天气</button>
       <span v-if="onlineError" class="online-error">{{ onlineError }}</span>
     </div>
@@ -29,6 +29,7 @@ const store = useStore();
 const backgroundType = computed(() => store.bgSet.backgroundType);
 const showWeather = computed(() => store.weatherSet.showWeather);
 const onlineLoading = computed(() => store.bgSet.onlineLoading);
+const slideSwitching = computed(() => store.bgSet.slideSwitching);
 const onlineError = computed(() => store.bgSet.onlineError);
 let clockBaseWidth = ref(0);
 onMounted(() => {

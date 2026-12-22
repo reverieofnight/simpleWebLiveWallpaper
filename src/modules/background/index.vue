@@ -1,10 +1,10 @@
 <template>
 	<div class="background-layer" v-show="showBackground">
-		<img class="static" v-show="backgroundType === 'static'" :src="filePath"></img>
+		<img class="static" v-show="backgroundType === 'static'" :src="backgroundType === 'static' ? filePath : ''" decoding="async"></img>
 		<div class="slide" v-show="backgroundType === 'slide'">
-			<img class="prev-image" ref="preRef" :src="prevSrc" alt="之前壁纸">
-			<img class="next-image" ref="nextRef" :src="nextSrc" alt="之后壁纸">
-			<img class="current-image" ref="currentRef" :src="currentSrc" alt="当前壁纸">
+			<img class="prev-image" ref="preRef" :src="prevSrc" alt="之前壁纸" decoding="async">
+			<img class="next-image" ref="nextRef" :src="nextSrc" alt="之后壁纸" decoding="async">
+			<img class="current-image" ref="currentRef" :src="currentSrc" alt="当前壁纸" decoding="async">
 		</div>
 		 <div id="videoContainer" v-show="backgroundType === 'video'"></div>
 	</div>
@@ -34,6 +34,8 @@ let switchCleanup = null;
 // 幻灯片专用
 let timer = null;
 let initDelayTimer = null;
+let slideSwitching = false;
+let switchAnimating = false;
 const preRef = ref();
 const nextRef = ref();
 const currentRef = ref();
@@ -116,13 +118,21 @@ const DURATION = 1.5;
 
 // ==================== 辅助函数 ====================
 
-// 预加载图片
+// 预加载并异步解码图片，避免切换动画开始时才解码造成卡顿
 function preloadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.src = src;
-    img.onload = () => resolve(src);
+    img.decoding = 'async';
+    const finish = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => resolve(src)).catch(() => resolve(src));
+      } else {
+        resolve(src);
+      }
+    };
+    img.onload = finish;
     img.onerror = reject;
+    img.src = src;
   });
 }
 // 等待图片元素加载完成（用于在线壁纸，避免过渡动画中出现空白）
@@ -179,9 +189,15 @@ function getWallpaperFileInfo() {
 
 // ==================== 动画核心 ====================
 
+/** 同步按钮的“切换中”状态：加载或动画任一未结束都视为切换中 */
+function updateSwitchingFlag() {
+	store.bgSet.slideSwitching = slideSwitching || switchAnimating || !!switchCleanup;
+}
+
 /** 动画结束后统一重置样式和清理状态 */
 function onTransitionEnd() {
 	switchCleanup = null;
+	switchAnimating = false;
 	switchTimer = null;
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';
@@ -197,6 +213,7 @@ function onTransitionEnd() {
 	// 动画结束，解锁在线壁纸切换
 	onlineSwitching = false;
 	store.bgSet.onlineLoading = false;
+	updateSwitchingFlag();
 }
 /** 淡入淡出切换：旧图渐出、新图直接显示 */
 function fade(){
@@ -418,6 +435,10 @@ function handler() {
 	void preRef.value.offsetHeight;
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';
+	// 图片已就绪，进入过渡动画阶段，按钮由“获取中”切为“切换中”
+	store.bgSet.onlineLoading = false;
+	switchAnimating = true;
+	updateSwitchingFlag();
 
 	if(!currentSrc.value){
 		// 首次初始化，第一张图片从黑暗中淡入
@@ -436,6 +457,8 @@ function handler() {
 			// 首次淡入结束，解锁在线壁纸切换
 			onlineSwitching = false;
 			store.bgSet.onlineLoading = false;
+			switchAnimating = false;
+			updateSwitchingFlag();
 		}, { once: true });
 		return;
 	}
@@ -484,8 +507,11 @@ async function onlineSwitch() {
 	nextRef.value.style.opacity = '0';
 	nextRef.value.src = url;
 	try {
-		// 等待新图加载完成再播放切换动画，避免过渡中出现空白
+		// 等待新图加载并解码完成再播放切换动画，避免过渡中出现空白或解码卡顿
 		await waitForImageLoad(nextRef.value);
+		if(typeof nextRef.value.decode === 'function'){
+			await nextRef.value.decode().catch(() => {});
+		}
 		// 加载期间可能已切出在线来源，放弃本次切换
 		if(wallpaperSource.value !== 'online'){
 			nextBackSrc = oldSrc;
@@ -520,6 +546,23 @@ async function onlineSwitch() {
 
 /** 切换幻灯片：首次优先恢复本地记录，后续随机获取新壁纸 */
 async function switchBackgroundImage() {
+	// 上一次加载或过渡尚未结束时跳过本次触发，避免切换叠加造成卡顿
+	if(slideSwitching || switchAnimating || switchCleanup){
+		return;
+	}
+	slideSwitching = true;
+	updateSwitchingFlag();
+	try {
+		await doSwitchBackgroundImage();
+	} catch (e) {
+		console.error('切换壁纸失败', e);
+	} finally {
+		slideSwitching = false;
+		updateSwitchingFlag();
+	}
+}
+
+async function doSwitchBackgroundImage() {
 	if(firstIn){
 		firstIn = false;
 		if(wallpaperSource.value === 'online'){
@@ -587,12 +630,17 @@ async function switchBackgroundImage() {
 		if (process.env.NODE_ENV === 'production') {
 			return new Promise((resolve,reject) => {
 				window.wallpaperRequestRandomFileForProperty('fileDirectory',async (propertyName, filePath) => {
-					if(filePath){
-						filePath = 'file:///' + filePath;
-						console.log('filePath',filePath);
-						await processFile(filePath);
-					} else {
-						console.log('未获取到壁纸文件！');
+					try {
+						if(filePath){
+							filePath = 'file:///' + filePath;
+							console.log('filePath',filePath);
+							await processFile(filePath);
+						} else {
+							console.log('未获取到壁纸文件！');
+						}
+						resolve();
+					} catch (e) {
+						reject(e);
 					}
 				});
 			})
@@ -660,18 +708,27 @@ function destroySlide() {
 	preRef.value.style.filter = '';
 	nextRef.value.style.filter = '';
 	currentRef.value.style.filter = '';
+	preRef.value.style.transform = '';
+	nextRef.value.style.transform = '';
+	preRef.value.style.clipPath = '';
+	nextRef.value.style.clipPath = '';
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';
 	currentRef.value.style.transition = '';
+	preRef.value.style.zIndex = '';
 	nextRef.value.style.zIndex = '';
 	currentRef.value.style.zIndex = '';
 	firstIn = true;
+	prevSrc.value = '';
 	currentSrc.value = '';
 	nextSrc.value = '';
 	preBackSrc = '';
 	nextBackSrc = '';
-	// 重置在线壁纸切换状态
+	// 重置切换状态
+	slideSwitching = false;
+	switchAnimating = false;
 	onlineSwitching = false;
+	store.bgSet.slideSwitching = false;
 	if(onlineErrorTimer){
 		clearTimeout(onlineErrorTimer);
 		onlineErrorTimer = null;

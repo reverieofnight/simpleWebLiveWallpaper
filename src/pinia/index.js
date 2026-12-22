@@ -10,6 +10,7 @@ const store = {
                 onlineResolution:'',
                 onlineKeyword:'',
                 onlineLoading:false,
+                slideSwitching:false,
                 onlineError:'',
                 filePath:'',
                 videoFilePath:'',
