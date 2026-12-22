@@ -1,0 +1,617 @@
+import { ALPHA_FADE_SPEED, MAX_DPR } from '../constants';
+import {
+  VERTEX_SRC,
+  LAYER_FRAG_SRC,
+  BLUR_FRAG_SRC,
+  BOTTOM_FRAG_SRC,
+  CENTER_FRAG_SRC,
+  SCENE_COMPOSITE_FRAG_SRC,
+  SOLID_FRAG_SRC,
+  COPY_FRAG_SRC,
+  SHADOW_COMPOSITE_FRAG_SRC,
+  STROKE_FRAG_SRC,
+} from './shaders';
+import { createProgram, createTarget, destroyTarget } from './glUtils';
+import { createGeometry, smoothWaveData } from './geometry';
+import { createSurfer } from './surfer';
+import { createBackgroundSource } from './backgroundSource';
+
+// 背景模糊缓存分辨率、底部低分辨率采样尺寸
+const BLUR_SCALE = 0.25;
+const BOTTOM_LOW_SCALE = 0.25;
+const SHADOW_SCALE = 1;
+const BLUR_SIGMA = 8;
+const SHADOW_SIGMA = 12.5;
+const SHADOW_OFFSET = 5;
+const SHADOW_STRENGTH = 0.45;
+
+// 可视化主渲染器：单画布 WebGL，统一绘制背景毛玻璃、阴影、频谱与冲浪小人
+export function createWebGLRenderer({ canvas }) {
+  if (!canvas) return null;
+  const gl = canvas.getContext('webgl', {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    depth: false,
+    stencil: false,
+  }) || canvas.getContext('experimental-webgl', {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    depth: false,
+    stencil: false,
+  });
+  if (!gl) return null;
+
+  const layerProgram = createProgram(gl, VERTEX_SRC, LAYER_FRAG_SRC);
+  const blurProgram = createProgram(gl, VERTEX_SRC, BLUR_FRAG_SRC);
+  const bottomProgram = createProgram(gl, VERTEX_SRC, BOTTOM_FRAG_SRC);
+  const centerProgram = createProgram(gl, VERTEX_SRC, CENTER_FRAG_SRC);
+  const solidProgram = createProgram(gl, VERTEX_SRC, SOLID_FRAG_SRC);
+  const copyProgram = createProgram(gl, VERTEX_SRC, COPY_FRAG_SRC);
+  const shadowCompositeProgram = createProgram(gl, VERTEX_SRC, SHADOW_COMPOSITE_FRAG_SRC);
+  const strokeProgram = createProgram(gl, VERTEX_SRC, STROKE_FRAG_SRC);
+  const sceneCompositeProgram = createProgram(gl, VERTEX_SRC, SCENE_COMPOSITE_FRAG_SRC);
+  if (!layerProgram || !blurProgram || !bottomProgram || !centerProgram || !solidProgram || !copyProgram || !shadowCompositeProgram || !strokeProgram || !sceneCompositeProgram) {
+    return null;
+  }
+
+  const quadBuffer = gl.createBuffer();
+  const shapeBuffer = gl.createBuffer();
+  if (!quadBuffer || !shapeBuffer) return null;
+
+  let width = 0;
+  let height = 0;
+  let centerX = 0;
+  let centerY = 0;
+  let bgW = 0;
+  let bgH = 0;
+  let lowW = 0;
+  let lowH = 0;
+  let shW = 0;
+  let shH = 0;
+  let targetA = null;
+  let targetB = null;
+  let rawLowTarget = null;
+  let bottomLayerTarget = null;
+  let sceneTargetA = null;
+  let sceneTargetB = null;
+  let shadowMaskTarget = null;
+  let shadowCircleTarget = null;
+  let shadowBlurTarget = null;
+  let targetsReady = false;
+  let alpha = 0;
+
+  const geometry = createGeometry({
+    getWidth: () => width,
+    getHeight: () => height,
+    getCenterX: () => centerX,
+    getCenterY: () => centerY,
+  });
+  const surfer = createSurfer({
+    getWidth: () => width,
+    getHeight: () => height,
+  });
+
+  function setupTargets() {
+    destroyTarget(gl, targetA);
+    destroyTarget(gl, targetB);
+    destroyTarget(gl, rawLowTarget);
+    destroyTarget(gl, bottomLayerTarget);
+    destroyTarget(gl, sceneTargetA);
+    destroyTarget(gl, sceneTargetB);
+    destroyTarget(gl, shadowMaskTarget);
+    destroyTarget(gl, shadowCircleTarget);
+    destroyTarget(gl, shadowBlurTarget);
+    targetA = createTarget(gl, bgW, bgH);
+    targetB = createTarget(gl, bgW, bgH);
+    rawLowTarget = createTarget(gl, bgW, bgH);
+    bottomLayerTarget = createTarget(gl, lowW, lowH);
+    sceneTargetA = createTarget(gl, lowW, lowH);
+    sceneTargetB = createTarget(gl, lowW, lowH);
+    shadowMaskTarget = createTarget(gl, shW, shH);
+    shadowCircleTarget = createTarget(gl, shW, shH);
+    shadowBlurTarget = createTarget(gl, shW, shH);
+    targetsReady = !!(
+      targetA && targetB && rawLowTarget && bottomLayerTarget && sceneTargetA && sceneTargetB &&
+      shadowMaskTarget && shadowCircleTarget && shadowBlurTarget
+    );
+  }
+
+  function blurBackground(sigma) {
+    gl.disable(gl.BLEND);
+    gl.useProgram(blurProgram.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.enableVertexAttribArray(blurProgram.aPos);
+    gl.vertexAttribPointer(blurProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(blurProgram.loc('u_res'), width, height);
+    gl.uniform2f(blurProgram.loc('u_offset'), 0, 0);
+    gl.uniform1i(blurProgram.loc('u_tex'), 0);
+    gl.uniform2f(blurProgram.loc('u_uvScale'), 1, 1);
+    gl.uniform2f(blurProgram.loc('u_uvOffset'), 0, 0);
+
+    // 第一遍：水平方向模糊，采样降采样后的背景纹理
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targetA.fbo);
+    gl.viewport(0, 0, bgW, bgH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, rawLowTarget.tex);
+    gl.uniform2f(blurProgram.loc('u_step'), (sigma / 7) / width, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // 第二遍：垂直方向模糊，采样第一遍结果
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targetB.fbo);
+    gl.viewport(0, 0, bgW, bgH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, targetA.tex);
+    gl.uniform2f(blurProgram.loc('u_step'), 0, (sigma / 7) / height);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return true;
+  }
+
+  const background = createBackgroundSource({
+    gl,
+    getWidth: () => width,
+    getHeight: () => height,
+    getLayerProgram: () => layerProgram,
+    getQuadBuffer: () => quadBuffer,
+    getRawLowTarget: () => rawLowTarget,
+    getBgSize: () => ({ bgW, bgH }),
+    blurBackground,
+    baseBlurSigma: BLUR_SIGMA,
+  });
+
+  function setLayout(vp) {
+    if (!gl) return;
+    width = Math.max(1, vp.width);
+    height = Math.max(1, vp.height);
+    centerX = vp.centerX;
+    centerY = vp.centerY;
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    bgW = Math.max(1, Math.round(width * BLUR_SCALE));
+    bgH = Math.max(1, Math.round(height * BLUR_SCALE));
+    lowW = Math.max(1, Math.round(width * BOTTOM_LOW_SCALE));
+    lowH = Math.max(1, Math.round(height * BOTTOM_LOW_SCALE));
+    shW = Math.max(1, Math.round(width * SHADOW_SCALE));
+    shH = Math.max(1, Math.round(height * SHADOW_SCALE));
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      0, 0,
+      width, 0,
+      0, height,
+      width, height,
+    ]), gl.STATIC_DRAW);
+    setupTargets();
+    background.resetForLayout();
+    surfer.reset();
+  }
+
+  function bindShapeBuffer(program, array, floatCount) {
+    gl.useProgram(program.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shapeBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, array.subarray(0, floatCount), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(program.aPos);
+    gl.vertexAttribPointer(program.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(program.loc('u_res'), width, height);
+    gl.uniform2f(program.loc('u_offset'), 0, 0);
+  }
+
+  // 以预乘白色绘制实心/线条形状，用于半透明与无样式频谱
+  function drawSolidShape(positions, floatCount, colorAlpha, mode) {
+    if (floatCount <= 0) return;
+    bindShapeBuffer(solidProgram, positions, floatCount);
+    gl.uniform4f(solidProgram.loc('u_color'), colorAlpha, colorAlpha, colorAlpha, colorAlpha);
+    gl.drawArrays(mode, 0, floatCount / 2);
+  }
+
+  function clearMain() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  // 对指定阴影遮罩做两遍高斯模糊（target → shadowBlurTarget → target）
+  function blurShadowTexture(target) {
+    gl.useProgram(blurProgram.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.enableVertexAttribArray(blurProgram.aPos);
+    gl.vertexAttribPointer(blurProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(blurProgram.loc('u_res'), width, height);
+    gl.uniform2f(blurProgram.loc('u_offset'), 0, 0);
+    gl.uniform1i(blurProgram.loc('u_tex'), 0);
+    gl.uniform2f(blurProgram.loc('u_uvScale'), 1, 1);
+    gl.uniform2f(blurProgram.loc('u_uvOffset'), 0, 0);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTarget.fbo);
+    gl.viewport(0, 0, shW, shH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, target.tex);
+    gl.uniform2f(blurProgram.loc('u_step'), (SHADOW_SIGMA / 7) / width, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.viewport(0, 0, shW, shH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowBlurTarget.tex);
+    gl.uniform2f(blurProgram.loc('u_step'), 0, (SHADOW_SIGMA / 7) / height);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // 把阴影纹理合成到主画布（形状外直接可见）
+  function compositeShadowTexture() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(shadowCompositeProgram.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.enableVertexAttribArray(shadowCompositeProgram.aPos);
+    gl.vertexAttribPointer(shadowCompositeProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(shadowCompositeProgram.loc('u_res'), width, height);
+    gl.uniform2f(shadowCompositeProgram.loc('u_offset'), 0, 0);
+    gl.uniform1i(shadowCompositeProgram.loc('u_mask'), 0);
+    gl.uniform1f(shadowCompositeProgram.loc('u_alpha'), alpha);
+    gl.uniform1f(shadowCompositeProgram.loc('u_strength'), SHADOW_STRENGTH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowMaskTarget.tex);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  function clearShadowTarget(target) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.viewport(0, 0, shW, shH);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  // 渲染偏移后的形状遮罩
+  function renderShadowMask(target, positions, floatCount) {
+    clearShadowTarget(target);
+    gl.useProgram(solidProgram.program);
+    gl.uniform4f(solidProgram.loc('u_color'), 1, 1, 1, 1);
+    bindShapeBuffer(solidProgram, positions, floatCount);
+    gl.uniform2f(solidProgram.loc('u_offset'), SHADOW_OFFSET, SHADOW_OFFSET);
+    gl.drawArrays(gl.TRIANGLES, 0, floatCount / 2);
+  }
+
+  // 在阴影纹理里擦除形状内部，只保留外侧投影
+  function eraseShadowInterior(target, positions, floatCount) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.viewport(0, 0, shW, shH);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(solidProgram.program);
+    gl.uniform4f(solidProgram.loc('u_color'), 0, 0, 0, 1);
+    bindShapeBuffer(solidProgram, positions, floatCount);
+    gl.drawArrays(gl.TRIANGLES, 0, floatCount / 2);
+    gl.disable(gl.BLEND);
+  }
+
+  // 阴影层：底部与中心分别生成阴影、只擦除各自内部，再叠加合成
+  function drawShadowLayer(bottomPositions, bottomFloatCount, circlePositions, circleFloatCount, shadowOpts) {
+    const needBottom = !!(shadowOpts && shadowOpts.barShadow && bottomFloatCount > 0);
+    const needCircle = !!(shadowOpts && shadowOpts.circleShadow && circleFloatCount > 0);
+    if (!needBottom && !needCircle) {
+      // 无阴影时把阴影纹理清空，避免毛玻璃采样到旧阴影
+      clearShadowTarget(shadowMaskTarget);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return;
+    }
+
+    // 1. 底部阴影：遮罩 → 模糊 → 只擦除底部形状内部
+    if (needBottom) {
+      renderShadowMask(shadowMaskTarget, bottomPositions, bottomFloatCount);
+      blurShadowTexture(shadowMaskTarget);
+      eraseShadowInterior(shadowMaskTarget, bottomPositions, bottomFloatCount);
+    } else {
+      clearShadowTarget(shadowMaskTarget);
+    }
+
+    // 2. 中心阴影：遮罩 → 模糊 → 只擦除中心圆内部，再叠加到底部阴影纹理
+    if (needCircle) {
+      renderShadowMask(shadowCircleTarget, circlePositions, circleFloatCount);
+      blurShadowTexture(shadowCircleTarget);
+      eraseShadowInterior(shadowCircleTarget, circlePositions, circleFloatCount);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadowMaskTarget.fbo);
+      gl.viewport(0, 0, shW, shH);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(copyProgram.program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.enableVertexAttribArray(copyProgram.aPos);
+      gl.vertexAttribPointer(copyProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(copyProgram.loc('u_res'), width, height);
+      gl.uniform2f(copyProgram.loc('u_offset'), 0, 0);
+      gl.uniform1i(copyProgram.loc('u_tex'), 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, shadowCircleTarget.tex);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.BLEND);
+    }
+
+    // 3. 把合并后的阴影合成到主画布（形状外直接可见，玻璃内通过采样压暗）
+    compositeShadowTexture();
+  }
+
+  // 冲浪小人：软阴影单独走一次阴影管线，绘制在玻璃之上
+  function drawSurferShadow(surferPositions, surferFloatCount) {
+    renderShadowMask(shadowMaskTarget, surferPositions, surferFloatCount);
+    blurShadowTexture(shadowMaskTarget);
+    eraseShadowInterior(shadowMaskTarget, surferPositions, surferFloatCount);
+    compositeShadowTexture();
+  }
+
+  function prepare() {
+    if (!gl || !targetsReady || !width || !height) return false;
+    return background.prepare();
+  }
+
+  function render(barData, circleData, waveData, playing, dt, opts) {
+    if (!gl || !background.isReady()) return false;
+    const barOn = !!(opts && opts.barOn);
+    const circleOn = !!(opts && opts.circleOn);
+    const bottomStyle = opts && opts.bottomStyle ? opts.bottomStyle : 'bar';
+    const barEffect = opts && opts.barEffect ? opts.barEffect : 'frosted';
+    const circleEffect = opts && opts.circleEffect ? opts.circleEffect : 'frosted';
+    const barSemi = Math.min(Math.max(opts && opts.barSemiOpacity != null ? opts.barSemiOpacity : 0.4, 0), 1);
+    const circleSemi = Math.min(Math.max(opts && opts.circleSemiOpacity != null ? opts.circleSemiOpacity : 0.2, 0), 1);
+    if (playing) {
+      if (alpha < 1) alpha = Math.min(alpha + ALPHA_FADE_SPEED * dt, 1);
+    } else if (alpha > 0) {
+      alpha = Math.max(alpha - ALPHA_FADE_SPEED * dt, 0);
+    }
+    const surferActive = playing && barOn && bottomStyle === 'wave';
+    if (!surferActive) surfer.reset();
+    clearMain();
+    if (alpha <= 0) return true;
+
+    // 底部形状：条形 / 音浪冲浪（平滑波形）/ 音浪（原始波形）
+    const bottomData = barOn && bottomStyle === 'wave' ? smoothWaveData(waveData || barData) : barData;
+    let bottomShape = null;
+    let bottomStrokeShape = null;
+    if (barOn) {
+      const isWave = bottomStyle === 'wave' || bottomStyle === 'soundWave';
+      if (isWave) {
+        bottomShape = geometry.buildWavePositions(bottomData);
+        if (barEffect === 'none') bottomStrokeShape = geometry.buildWaveStrokePositions(bottomData);
+      } else {
+        bottomShape = geometry.buildBarPositions(bottomData);
+        if (barEffect === 'none') bottomStrokeShape = geometry.buildBarStrokePositions(bottomData);
+      }
+    }
+    const bottomPositions = bottomShape ? bottomShape.positions : null;
+    const bottomFloatCount = bottomShape ? bottomShape.count : 0;
+    const bottomStrokePositions = bottomStrokeShape ? bottomStrokeShape.positions : null;
+    const bottomStrokeFloatCount = bottomStrokeShape ? bottomStrokeShape.count : 0;
+
+    let surferShape = null;
+    if (surferActive) {
+      surfer.update(bottomData, dt);
+      surferShape = surfer.buildPositions();
+    }
+    const surferPositions = surferShape ? surferShape.positions : null;
+    const surferFloatCount = surferShape ? surferShape.count : 0;
+
+    let circleShape = null;
+    let strokeShape = null;
+    if (circleOn) {
+      circleShape = geometry.buildCirclePositions(circleData);
+      if (circleEffect === 'frosted') strokeShape = geometry.buildCircleStroke(0.75);
+      else if (circleEffect === 'none') strokeShape = geometry.buildCircleStroke(1.5);
+    }
+    const circlePositions = circleShape ? circleShape.positions : null;
+    const circleFloatCount = circleShape ? circleShape.count : 0;
+    const strokePositions = strokeShape ? strokeShape.positions : null;
+    const strokeFloatCount = strokeShape ? strokeShape.count : 0;
+
+    const barFrosted = barOn && barEffect === 'frosted' && bottomFloatCount > 0;
+    const circleFrosted = circleOn && circleEffect === 'frosted' && circleFloatCount > 0;
+
+    // 0. 阴影层
+    drawShadowLayer(bottomPositions, bottomFloatCount, circlePositions, circleFloatCount, opts);
+
+    // 1. 底部图层写入低分辨率 FBO，供中心毛玻璃合成背景场景
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bottomLayerTarget.fbo);
+    gl.viewport(0, 0, lowW, lowH);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (barFrosted) {
+      bindShapeBuffer(bottomProgram, bottomPositions, bottomFloatCount);
+      gl.uniform1i(bottomProgram.loc('u_bg'), 0);
+      gl.uniform1i(bottomProgram.loc('u_shadow'), 1);
+      gl.uniform1f(bottomProgram.loc('u_shadowStrength'), SHADOW_STRENGTH);
+      gl.uniform1f(bottomProgram.loc('u_alpha'), alpha);
+      gl.uniform1f(bottomProgram.loc('u_bottomTop'), height / 2);
+      gl.uniform1f(bottomProgram.loc('u_bottomHeight'), height / 2);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, targetB.tex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, shadowMaskTarget.tex);
+      gl.drawArrays(gl.TRIANGLES, 0, bottomFloatCount / 2);
+    } else if (circleFrosted && barOn) {
+      // 中心为毛玻璃时，非毛玻璃的底部形状也要进入中心背景场景
+      if (barEffect === 'semiTransparent') {
+        drawSolidShape(bottomPositions, bottomFloatCount, barSemi, gl.TRIANGLES);
+      } else if (barEffect === 'none' && bottomStrokeFloatCount > 0) {
+        drawSolidShape(bottomStrokePositions, bottomStrokeFloatCount, 0.7, gl.TRIANGLES);
+      }
+    }
+
+    // 2. 合成中心玻璃的背景：原始背景 + 底部层
+    if (circleFrosted) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTargetA.fbo);
+      gl.viewport(0, 0, lowW, lowH);
+      gl.disable(gl.BLEND);
+      gl.useProgram(sceneCompositeProgram.program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.enableVertexAttribArray(sceneCompositeProgram.aPos);
+      gl.vertexAttribPointer(sceneCompositeProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(sceneCompositeProgram.loc('u_res'), width, height);
+      gl.uniform2f(sceneCompositeProgram.loc('u_offset'), 0, 0);
+      gl.uniform1i(sceneCompositeProgram.loc('u_bg'), 0);
+      gl.uniform1i(sceneCompositeProgram.loc('u_bottom'), 1);
+      gl.uniform1i(sceneCompositeProgram.loc('u_shadow'), 2);
+      gl.uniform1f(sceneCompositeProgram.loc('u_alpha'), alpha);
+      gl.uniform1f(sceneCompositeProgram.loc('u_shadowStrength'), SHADOW_STRENGTH);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, rawLowTarget.tex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, bottomLayerTarget.tex);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, shadowMaskTarget.tex);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // 3. 对中心背景场景做高斯模糊
+      const blurSigma = background.getBlurSigma();
+      gl.useProgram(blurProgram.program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.enableVertexAttribArray(blurProgram.aPos);
+      gl.vertexAttribPointer(blurProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(blurProgram.loc('u_res'), width, height);
+      gl.uniform2f(blurProgram.loc('u_offset'), 0, 0);
+      gl.uniform1i(blurProgram.loc('u_tex'), 0);
+      gl.uniform2f(blurProgram.loc('u_uvScale'), 1, 1);
+      gl.uniform2f(blurProgram.loc('u_uvOffset'), 0, 0);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTargetB.fbo);
+      gl.viewport(0, 0, lowW, lowH);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTargetA.tex);
+      gl.uniform2f(blurProgram.loc('u_step'), (blurSigma / 7) / width, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTargetA.fbo);
+      gl.viewport(0, 0, lowW, lowH);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTargetB.tex);
+      gl.uniform2f(blurProgram.loc('u_step'), 0, (blurSigma / 7) / height);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // 4. 主画布绘制底部（毛玻璃 / 半透明 / 线条）
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (barFrosted) {
+      bindShapeBuffer(bottomProgram, bottomPositions, bottomFloatCount);
+      gl.uniform1i(bottomProgram.loc('u_bg'), 0);
+      gl.uniform1i(bottomProgram.loc('u_shadow'), 1);
+      gl.uniform1f(bottomProgram.loc('u_shadowStrength'), SHADOW_STRENGTH);
+      gl.uniform1f(bottomProgram.loc('u_alpha'), alpha);
+      gl.uniform1f(bottomProgram.loc('u_bottomTop'), height / 2);
+      gl.uniform1f(bottomProgram.loc('u_bottomHeight'), height / 2);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, targetB.tex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, shadowMaskTarget.tex);
+      gl.drawArrays(gl.TRIANGLES, 0, bottomFloatCount / 2);
+    } else if (barOn && barEffect === 'semiTransparent') {
+      drawSolidShape(bottomPositions, bottomFloatCount, alpha * barSemi, gl.TRIANGLES);
+    } else if (barOn && barEffect === 'none' && bottomStrokeFloatCount > 0) {
+      drawSolidShape(bottomStrokePositions, bottomStrokeFloatCount, alpha * 0.7, gl.TRIANGLES);
+    }
+
+    // 5. 主画布绘制中心（毛玻璃 / 半透明 / 线条）
+    if (circleFrosted) {
+      bindShapeBuffer(centerProgram, circlePositions, circleFloatCount);
+      gl.uniform1i(centerProgram.loc('u_backdrop'), 0);
+      gl.uniform1f(centerProgram.loc('u_alpha'), alpha);
+      const side = Math.min(width, height);
+      const left = (width - side) / 2;
+      const top = (height - side) / 2;
+      gl.uniform4f(centerProgram.loc('u_circleRect'), left, top, side, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTargetA.tex);
+      gl.drawArrays(gl.TRIANGLES, 0, circleFloatCount / 2);
+    } else if (circleOn && circleEffect === 'semiTransparent') {
+      drawSolidShape(circlePositions, circleFloatCount, alpha * circleSemi, gl.TRIANGLES);
+    } else if (circleOn && circleEffect === 'none' && strokeFloatCount > 0) {
+      drawSolidShape(strokePositions, strokeFloatCount, alpha * 0.7, gl.TRIANGLE_STRIP);
+    }
+
+    // 6. 中心频谱边缘高光描边
+    if (circleFrosted && strokeFloatCount > 0) {
+      bindShapeBuffer(strokeProgram, strokePositions, strokeFloatCount);
+      gl.uniform1f(strokeProgram.loc('u_alpha'), alpha);
+      gl.uniform3f(strokeProgram.loc('u_strokeParams'), centerX, centerY, Math.min(width, height) / 2);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, strokeFloatCount / 2);
+    }
+
+    // 7. 音浪冲浪小人：先绘制软阴影，再绘制白色小人
+    if (surferFloatCount > 0) {
+      drawSurferShadow(surferPositions, surferFloatCount);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      drawSolidShape(surferPositions, surferFloatCount, alpha * 0.92, gl.TRIANGLES);
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return true;
+  }
+
+  function clear() {
+    if (!gl) return;
+    clearMain();
+  }
+
+  function reset() {
+    alpha = 0;
+    surfer.reset();
+    clear();
+  }
+
+  function dispose() {
+    if (!gl) return;
+    background.dispose();
+    destroyTarget(gl, targetA);
+    destroyTarget(gl, targetB);
+    destroyTarget(gl, rawLowTarget);
+    destroyTarget(gl, bottomLayerTarget);
+    destroyTarget(gl, sceneTargetA);
+    destroyTarget(gl, sceneTargetB);
+    destroyTarget(gl, shadowMaskTarget);
+    destroyTarget(gl, shadowCircleTarget);
+    destroyTarget(gl, shadowBlurTarget);
+    targetA = null;
+    targetB = null;
+    rawLowTarget = null;
+    bottomLayerTarget = null;
+    sceneTargetA = null;
+    sceneTargetB = null;
+    shadowMaskTarget = null;
+    shadowCircleTarget = null;
+    shadowBlurTarget = null;
+    targetsReady = false;
+    if (quadBuffer) gl.deleteBuffer(quadBuffer);
+    if (shapeBuffer) gl.deleteBuffer(shapeBuffer);
+    gl.deleteProgram(layerProgram.program);
+    gl.deleteProgram(blurProgram.program);
+    gl.deleteProgram(bottomProgram.program);
+    gl.deleteProgram(centerProgram.program);
+    gl.deleteProgram(solidProgram.program);
+    gl.deleteProgram(copyProgram.program);
+    gl.deleteProgram(shadowCompositeProgram.program);
+    gl.deleteProgram(strokeProgram.program);
+    gl.deleteProgram(sceneCompositeProgram.program);
+  }
+
+  return {
+    setLayout,
+    prepare,
+    render,
+    clear,
+    reset,
+    dispose,
+    isAnimating: () => alpha > 0,
+  };
+}
