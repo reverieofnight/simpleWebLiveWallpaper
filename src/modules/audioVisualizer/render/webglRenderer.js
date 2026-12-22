@@ -12,6 +12,7 @@ import {
   STROKE_FRAG_SRC,
   SURFER_VERTEX_SRC,
   SURFER_FRAG_SRC,
+  SURFER_STYLE_FRAG_SRC,
 } from './shaders';
 import { createProgram, createTarget, createTexture, destroyTarget } from './glUtils';
 import { createGeometry, smoothWaveData } from './geometry';
@@ -62,7 +63,8 @@ export function createWebGLRenderer({ canvas }) {
   const strokeProgram = createProgram(gl, VERTEX_SRC, STROKE_FRAG_SRC);
   const sceneCompositeProgram = createProgram(gl, VERTEX_SRC, SCENE_COMPOSITE_FRAG_SRC);
   const surferProgram = createProgram(gl, SURFER_VERTEX_SRC, SURFER_FRAG_SRC);
-  if (!layerProgram || !blurProgram || !bottomProgram || !centerProgram || !solidProgram || !copyProgram || !shadowCompositeProgram || !strokeProgram || !sceneCompositeProgram || !surferProgram) {
+  const surferStyleProgram = createProgram(gl, SURFER_VERTEX_SRC, SURFER_STYLE_FRAG_SRC);
+  if (!layerProgram || !blurProgram || !bottomProgram || !centerProgram || !solidProgram || !copyProgram || !shadowCompositeProgram || !strokeProgram || !sceneCompositeProgram || !surferProgram || !surferStyleProgram) {
     return null;
   }
 
@@ -529,9 +531,8 @@ export function createWebGLRenderer({ canvas }) {
     compositeShadowTexture(compositeBBox);
   }
 
-  // 绘制冲浪小人图标四边形：u_alpha 控制整体透明度，u_offset 用于阴影偏移
-  function drawSurferSprite(alphaValue, offsetX, offsetY) {
-    if (!surferIconReady) return;
+  // 绑定冲浪小人图标四边形几何、纹理与通用 uniform
+  function bindSurferGeometry(program) {
     const c = surferCorners;
     const uL = SURFER_SPRITE_UV.left;
     const uR = SURFER_SPRITE_UV.right;
@@ -542,19 +543,53 @@ export function createWebGLRenderer({ canvas }) {
     spriteData[4] = c[2]; spriteData[5] = c[3]; spriteData[6] = uR; spriteData[7] = vB;
     spriteData[8] = c[4]; spriteData[9] = c[5]; spriteData[10] = uL; spriteData[11] = vT;
     spriteData[12] = c[6]; spriteData[13] = c[7]; spriteData[14] = uR; spriteData[15] = vT;
-    gl.useProgram(surferProgram.program);
+    gl.useProgram(program.program);
     gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, spriteData, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(surferProgram.aPos);
-    gl.vertexAttribPointer(surferProgram.aPos, 2, gl.FLOAT, false, 16, 0);
-    gl.enableVertexAttribArray(surferProgram.aUv);
-    gl.vertexAttribPointer(surferProgram.aUv, 2, gl.FLOAT, false, 16, 8);
-    gl.uniform2f(surferProgram.loc('u_res'), width, height);
-    gl.uniform2f(surferProgram.loc('u_offset'), offsetX, offsetY);
-    gl.uniform1i(surferProgram.loc('u_icon'), 0);
-    gl.uniform1f(surferProgram.loc('u_alpha'), alphaValue);
+    gl.enableVertexAttribArray(program.aPos);
+    gl.vertexAttribPointer(program.aPos, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(program.aUv);
+    gl.vertexAttribPointer(program.aUv, 2, gl.FLOAT, false, 16, 8);
+    gl.uniform2f(program.loc('u_res'), width, height);
+    gl.uniform1i(program.loc('u_icon'), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, surferIconTexture);
+  }
+
+  // 绘制冲浪小人图标（阴影遮罩/擦除用）：u_alpha 控制透明度，u_offset 用于阴影偏移
+  function drawSurferSprite(alphaValue, offsetX, offsetY) {
+    if (!surferIconReady) return;
+    bindSurferGeometry(surferProgram);
+    gl.uniform2f(surferProgram.loc('u_offset'), offsetX, offsetY);
+    gl.uniform1f(surferProgram.loc('u_alpha'), alphaValue);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // 主画布绘制冲浪小人：样式跟随底部频谱（毛玻璃 / 半透明 / 线条）
+  function drawSurferStyled(effect, alphaValue, semiOpacity, shadowStrength) {
+    if (!surferIconReady) return;
+    bindSurferGeometry(surferStyleProgram);
+    gl.uniform2f(surferStyleProgram.loc('u_offset'), 0, 0);
+    gl.uniform1f(surferStyleProgram.loc('u_bottomTop'), height / 2);
+    gl.uniform1f(surferStyleProgram.loc('u_bottomHeight'), height / 2);
+    gl.uniform1f(surferStyleProgram.loc('u_shadowStrength'), shadowStrength);
+    gl.uniform1i(surferStyleProgram.loc('u_bg'), 1);
+    gl.uniform1i(surferStyleProgram.loc('u_shadow'), 2);
+    let style = 1;
+    let finalAlpha = alphaValue * semiOpacity;
+    if (effect === 'frosted') {
+      style = 2;
+      finalAlpha = alphaValue;
+    } else if (effect !== 'semiTransparent') {
+      style = 0;
+      finalAlpha = alphaValue * 0.7;
+    }
+    gl.uniform1i(surferStyleProgram.loc('u_style'), style);
+    gl.uniform1f(surferStyleProgram.loc('u_alpha'), finalAlpha);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, targetB.tex);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, shadowMaskTarget.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -775,13 +810,16 @@ export function createWebGLRenderer({ canvas }) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, strokeFloatCount / 2);
     }
 
-    // 7. 音浪冲浪小人：先绘制软阴影，再绘制白色图标
+    // 7. 音浪冲浪小人：样式跟随底部频谱，阴影跟随底部阴影开关
     if (surferActiveNow) {
-      const surferBBox = computeBBox(surferCorners, 8, bboxScratchA);
-      drawSurferShadow(surferBBox);
+      const barShadowOn = !!(opts && opts.barShadow);
+      if (barShadowOn) {
+        const surferBBox = computeBBox(surferCorners, 8, bboxScratchA);
+        drawSurferShadow(surferBBox);
+      }
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      drawSurferSprite(alpha * 0.92, 0, 0);
+      drawSurferStyled(barEffect, alpha, barSemi, barShadowOn ? SHADOW_STRENGTH : 0);
     }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -840,6 +878,7 @@ export function createWebGLRenderer({ canvas }) {
     gl.deleteProgram(strokeProgram.program);
     gl.deleteProgram(sceneCompositeProgram.program);
     gl.deleteProgram(surferProgram.program);
+    gl.deleteProgram(surferStyleProgram.program);
   }
 
   return {

@@ -230,9 +230,11 @@ attribute vec2 a_pos;
 attribute vec2 a_uv;
 uniform vec2 u_res;
 uniform vec2 u_offset;
+varying vec2 v_pos;
 varying vec2 v_uv;
 void main() {
   vec2 p = a_pos + u_offset;
+  v_pos = p;
   v_uv = a_uv;
   vec2 clip = (p / u_res) * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
@@ -247,5 +249,56 @@ uniform float u_alpha;
 void main() {
   float a = texture2D(u_icon, v_uv).a * u_alpha;
   gl_FragColor = vec4(a, a, a, a);
+}
+`;
+
+// 冲浪小人主画布绘制：样式跟随底部频谱（0 线条 / 1 半透明 / 2 毛玻璃）
+export const SURFER_STYLE_FRAG_SRC = `
+precision highp float;
+varying vec2 v_pos;
+varying vec2 v_uv;
+uniform sampler2D u_icon;
+uniform sampler2D u_bg;
+uniform sampler2D u_shadow;
+uniform vec2 u_res;
+uniform float u_alpha;
+uniform float u_shadowStrength;
+uniform float u_bottomTop;
+uniform float u_bottomHeight;
+uniform int u_style;
+${ADJUST_FN}
+float iconAlpha(vec2 uv) {
+  return texture2D(u_icon, uv).a;
+}
+void main() {
+  float a = iconAlpha(v_uv);
+  if (u_style == 0) {
+    // 线条：取图标边缘形成描边轮廓
+    vec2 texel = vec2(1.6 / 256.0);
+    float maxN = max(
+      max(iconAlpha(v_uv + vec2(texel.x, 0.0)), iconAlpha(v_uv - vec2(texel.x, 0.0))),
+      max(iconAlpha(v_uv + vec2(0.0, texel.y)), iconAlpha(v_uv - vec2(0.0, texel.y)))
+    );
+    float minN = min(
+      min(iconAlpha(v_uv + vec2(texel.x, 0.0)), iconAlpha(v_uv - vec2(texel.x, 0.0))),
+      min(iconAlpha(v_uv + vec2(0.0, texel.y)), iconAlpha(v_uv - vec2(0.0, texel.y)))
+    );
+    float edge = clamp(max(maxN - a, a - minN) * 1.6, 0.0, 1.0);
+    float alpha = edge * u_alpha;
+    gl_FragColor = vec4(alpha, alpha, alpha, alpha);
+  } else if (u_style == 1) {
+    float alpha = a * u_alpha;
+    gl_FragColor = vec4(alpha, alpha, alpha, alpha);
+  } else {
+    // 毛玻璃：采样底部同一份模糊背景与阴影，并复用相同的渐变提亮
+    float alpha = a * u_alpha;
+    vec2 uv = vec2(v_pos.x / u_res.x, 1.0 - v_pos.y / u_res.y);
+    float s = texture2D(u_shadow, uv).r * u_shadowStrength * u_alpha;
+    vec3 bg = adjust(texture2D(u_bg, uv).rgb) * (1.0 - s);
+    float t = clamp((v_pos.y - u_bottomTop) / u_bottomHeight, 0.0, 1.0);
+    float g = t < 0.4 ? mix(0.26, 0.1, t / 0.4) : mix(0.1, 0.04, (t - 0.4) / 0.6);
+    vec3 col = mix(bg, vec3(1.0), g);
+    gl_FragColor = vec4(col * alpha, alpha);
+  }
 }
 `;

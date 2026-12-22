@@ -19,6 +19,9 @@ const SURFER_SPRITE_HEIGHT = 140; // 图标在屏幕上的显示高度（像素�
 const SURFER_SCALE = SURFER_SPRITE_HEIGHT / (ICON_BOTTOM - ICON_TOP);
 const SURFER_HALF_WIDTH = ((ICON_RIGHT - ICON_LEFT) * SURFER_SCALE) / 2;
 const SURFER_ANCHOR_OFFSET = 6; // 图标底部相对波面的下沉偏移（像素）
+// 图标内冲浪板本身向右上方倾斜（路径从 (97.53,829.56) 到 (953.6,560.76)），
+// 基准角度补偿该倾角，使波面水平时滑板与水平齐平
+const SURFER_BASE_ANGLE = Math.atan2(268.8, 856.07);
 
 // 图标纹理的 UV 范围（纹理按 1024 视图等比栅格化）
 export const SURFER_SPRITE_UV = {
@@ -111,8 +114,9 @@ export function createSurfer({ getWidth, getHeight }) {
 
   // 生成图标四边形（屏幕坐标）：顺序为左下、右下、左上、右上，锚点在图标底部中心
   function buildQuad() {
-    const cos = Math.cos(surferAngle);
-    const sin = Math.sin(surferAngle);
+    const angle = surferAngle + SURFER_BASE_ANGLE;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
     const ax = surferX;
     const ay = surferY + SURFER_ANCHOR_OFFSET;
     const hw = SURFER_HALF_WIDTH;
