@@ -14,12 +14,12 @@ import { createAudioSource } from './core/audioSource';
 import { createEngine } from './core/engine';
 import { createWebGLRenderer } from './render/webglRenderer';
 
-// 临时预览开关：底部条形全部置顶、中心圆静止在最低处
-const DEBUG_FORCE_PREVIEW = false;
+// 强制预览：底部条形全部置顶、中心圆静止在最低处，通过控制面板按钮切换
 const forcedMaxData = new Float32Array(BAR_COUNT).fill(1);
 const forcedZeroData = new Float32Array(BAR_COUNT).fill(0);
 
 const store = useStore();
+const forcePreview = computed(() => store.visSet.forcePreview);
 const fpsLimit = computed(() => store.fpsLimit);
 const enableBar = computed(() => store.visSet.enableBar);
 const bottomStyle = computed(() => store.visSet.bottomStyle);
@@ -122,13 +122,13 @@ onMounted(() => {
     getFpsLimit: () => fpsLimit.value,
     isActive: () => enableBar.value || enableCircle.value,
     keepAlive: () => !!(
-      DEBUG_FORCE_PREVIEW ||
+      forcePreview.value ||
       (webglRenderer && webglRenderer.isAnimating())
     ),
     onFrame: ({ dt, data, waveData, playing, fps }) => {
-      const renderPlaying = playing || DEBUG_FORCE_PREVIEW;
-      const barData = DEBUG_FORCE_PREVIEW ? forcedMaxData : data;
-      const circleData = DEBUG_FORCE_PREVIEW ? forcedZeroData : data;
+      const renderPlaying = playing || forcePreview.value;
+      const barData = forcePreview.value ? forcedMaxData : data;
+      const circleData = forcePreview.value ? forcedZeroData : data;
       if (enableBar.value || enableCircle.value) {
         if (webglRenderer && webglRenderer.prepare()) {
           webglRenderer.render(barData, circleData, waveData, renderPlaying, dt, {
@@ -149,7 +149,7 @@ onMounted(() => {
       if (showFPS.value) updateFpsDisplay(fps);
     },
   });
-  if (DEBUG_FORCE_PREVIEW) engine.start();
+  if (forcePreview.value) engine.start();
   audioSource = createAudioSource({
     onAudio: (audioArray) => engine.feedAudio(audioArray),
   });
@@ -208,6 +208,11 @@ watch(showFPS, (val) => {
     lastFpsText = '';
   }
 }, { immediate: true });
+
+watch(forcePreview, (val) => {
+  // 开启时启动渲染循环；关闭后由 keepAlive 的淡出动画自然停止
+  if (val) engine?.start();
+});
 
 defineExpose({
   init,

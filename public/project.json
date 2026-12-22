@@ -270,7 +270,7 @@
 				"order" : 124,
 				"text" : "ui_barFillEffect",
 				"type" : "combo",
-				"value" : "semiTransparent"
+				"value" : "frosted"
 			},
 			"barSemiOpacity" :
 			{

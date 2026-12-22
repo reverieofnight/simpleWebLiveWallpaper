@@ -24,6 +24,12 @@ const BLUR_SIGMA = 8;
 const SHADOW_SIGMA = 12.5;
 const SHADOW_OFFSET = 5;
 const SHADOW_STRENGTH = 0.45;
+// 阴影模糊的采样支撑半径（全分辨率像素）：8 对采样点 × 步长 sigma/3
+const SHADOW_BLUR_SUPPORT = Math.ceil((SHADOW_SIGMA * 8) / 3);
+// 阴影最终合成/升采样的裁剪外扩：偏移 + 支撑半径
+const SHADOW_COMPOSITE_PAD = SHADOW_OFFSET + SHADOW_BLUR_SUPPORT;
+// 模糊中间过程的裁剪外扩：额外留一层支撑半径，避免边缘采样读到旧数据
+const SHADOW_WORK_PAD = SHADOW_OFFSET + SHADOW_BLUR_SUPPORT * 2;
 
 // 可视化主渲染器：单画布 WebGL，统一绘制背景毛玻璃、阴影、频谱与冲浪小人
 export function createWebGLRenderer({ canvas }) {
@@ -237,10 +243,58 @@ export function createWebGLRenderer({ canvas }) {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
+  // 阴影包围盒裁剪：只对形状外扩模糊半径后的区域执行清屏/模糊/升采样/擦除/合成
+  const bboxScratchA = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const bboxScratchB = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const bboxScratchC = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+
+  function computeBBox(positions, floatCount, out) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i + 1 < floatCount; i += 2) {
+      const x = positions[i];
+      const y = positions[i + 1];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    out.minX = minX;
+    out.minY = minY;
+    out.maxX = maxX;
+    out.maxY = maxY;
+    return out;
+  }
+
+  // 按屏幕坐标包围盒（外扩 pad 个全分辨率像素）设置目标纹理的裁剪区域
+  function setScissor(bbox, targetW, targetH, pad) {
+    const sx = targetW / width;
+    const sy = targetH / height;
+    let x0 = Math.floor((bbox.minX - pad) * sx);
+    let y0 = Math.floor((bbox.minY - pad) * sy);
+    let x1 = Math.ceil((bbox.maxX + pad) * sx);
+    let y1 = Math.ceil((bbox.maxY + pad) * sy);
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > targetW) x1 = targetW;
+    if (y1 > targetH) y1 = targetH;
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w <= 0 || h <= 0) {
+      gl.scissor(0, 0, 0, 0);
+      return;
+    }
+    // 屏幕坐标 y 向下，裁剪坐标 y 向上
+    gl.scissor(x0, targetH - y1, w, h);
+  }
+
   // 阴影模糊：全分辨率遮罩先经两次 2x 盒式降采样到 1/4 分辨率，
   // 在 1/4 分辨率下做两遍 17 抽头高斯（σ 仍为 SHADOW_SIGMA，模糊半径不变），
   // 再双线性升采样回全分辨率纹理，采样量约为原先半分辨率 33 抽头的 1/8
-  function blurShadowTexture(target) {
+  function blurShadowTexture(target, bbox) {
+    gl.enable(gl.SCISSOR_TEST);
     // 1-2. 降采样：全分辨率 → 半分辨率 → 四分之一分辨率
     gl.disable(gl.BLEND);
     gl.useProgram(copyProgram.program);
@@ -253,12 +307,14 @@ export function createWebGLRenderer({ canvas }) {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTarget.fbo);
     gl.viewport(0, 0, shW, shH);
+    setScissor(bbox, shW, shH, SHADOW_WORK_PAD);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, target.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowQuarterTarget.fbo);
     gl.viewport(0, 0, lowW, lowH);
+    setScissor(bbox, lowW, lowH, SHADOW_WORK_PAD);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadowBlurTarget.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -276,6 +332,7 @@ export function createWebGLRenderer({ canvas }) {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowQuarterTargetB.fbo);
     gl.viewport(0, 0, lowW, lowH);
+    setScissor(bbox, lowW, lowH, SHADOW_WORK_PAD);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadowQuarterTarget.tex);
     gl.uniform2f(blurProgram.loc('u_step'), (SHADOW_SIGMA / 3) / width, 0);
@@ -283,6 +340,7 @@ export function createWebGLRenderer({ canvas }) {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowQuarterTarget.fbo);
     gl.viewport(0, 0, lowW, lowH);
+    setScissor(bbox, lowW, lowH, SHADOW_WORK_PAD);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadowQuarterTargetB.tex);
     gl.uniform2f(blurProgram.loc('u_step'), 0, (SHADOW_SIGMA / 3) / height);
@@ -298,15 +356,19 @@ export function createWebGLRenderer({ canvas }) {
     gl.uniform1i(copyProgram.loc('u_tex'), 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, width, height);
+    setScissor(bbox, width, height, SHADOW_COMPOSITE_PAD);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadowQuarterTarget.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
-  // 把阴影纹理合成到主画布（形状外直接可见）
-  function compositeShadowTexture() {
+  // 把阴影纹理合成到主画布（形状外直接可见），只处理包围盒外扩后的区域
+  function compositeShadowTexture(bbox) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enable(gl.SCISSOR_TEST);
+    setScissor(bbox, canvas.width, canvas.height, SHADOW_COMPOSITE_PAD);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(shadowCompositeProgram.program);
@@ -321,20 +383,29 @@ export function createWebGLRenderer({ canvas }) {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadowMaskTarget.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.SCISSOR_TEST);
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  function clearShadowTarget(target) {
+  function clearShadowTarget(target, bbox) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, width, height);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (bbox) {
+      gl.enable(gl.SCISSOR_TEST);
+      // 清屏范围略大于模糊中间区域，覆盖降采样双线性采样边缘
+      setScissor(bbox, width, height, SHADOW_WORK_PAD + 2);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST);
+    } else {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
   }
 
-  // 渲染偏移后的形状遮罩
-  function renderShadowMask(target, positions, floatCount) {
-    clearShadowTarget(target);
+  // 渲染偏移后的形状遮罩；fullClear 用于需要被毛玻璃全屏采样的合并遮罩纹理
+  function renderShadowMask(target, positions, floatCount, bbox, fullClear) {
+    clearShadowTarget(target, fullClear ? null : bbox);
     gl.useProgram(solidProgram.program);
     gl.uniform4f(solidProgram.loc('u_color'), 1, 1, 1, 1);
     bindShapeBuffer(solidProgram, positions, floatCount);
@@ -343,9 +414,11 @@ export function createWebGLRenderer({ canvas }) {
   }
 
   // 在阴影纹理里擦除形状内部，只保留外侧投影
-  function eraseShadowInterior(target, positions, floatCount) {
+  function eraseShadowInterior(target, positions, floatCount, bbox) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, width, height);
+    gl.enable(gl.SCISSOR_TEST);
+    setScissor(bbox, width, height, 2);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(solidProgram.program);
@@ -353,6 +426,7 @@ export function createWebGLRenderer({ canvas }) {
     bindShapeBuffer(solidProgram, positions, floatCount);
     gl.drawArrays(gl.TRIANGLES, 0, floatCount / 2);
     gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   // 阴影层：底部与中心分别生成阴影、只擦除各自内部，再叠加合成
@@ -366,22 +440,30 @@ export function createWebGLRenderer({ canvas }) {
       return;
     }
 
+    let bottomBBox = null;
+    let circleBBox = null;
+
     // 1. 底部阴影：遮罩 → 模糊 → 只擦除底部形状内部
     if (needBottom) {
-      renderShadowMask(shadowMaskTarget, bottomPositions, bottomFloatCount);
-      blurShadowTexture(shadowMaskTarget);
-      eraseShadowInterior(shadowMaskTarget, bottomPositions, bottomFloatCount);
+      bottomBBox = computeBBox(bottomPositions, bottomFloatCount, bboxScratchA);
+      // 合并遮罩会被毛玻璃全屏采样，必须整体清空后再裁剪绘制
+      renderShadowMask(shadowMaskTarget, bottomPositions, bottomFloatCount, bottomBBox, true);
+      blurShadowTexture(shadowMaskTarget, bottomBBox);
+      eraseShadowInterior(shadowMaskTarget, bottomPositions, bottomFloatCount, bottomBBox);
     } else {
       clearShadowTarget(shadowMaskTarget);
     }
 
     // 2. 中心阴影：遮罩 → 模糊 → 只擦除中心圆内部，再叠加到底部阴影纹理
     if (needCircle) {
-      renderShadowMask(shadowCircleTarget, circlePositions, circleFloatCount);
-      blurShadowTexture(shadowCircleTarget);
-      eraseShadowInterior(shadowCircleTarget, circlePositions, circleFloatCount);
+      circleBBox = computeBBox(circlePositions, circleFloatCount, bboxScratchB);
+      renderShadowMask(shadowCircleTarget, circlePositions, circleFloatCount, circleBBox, false);
+      blurShadowTexture(shadowCircleTarget, circleBBox);
+      eraseShadowInterior(shadowCircleTarget, circlePositions, circleFloatCount, circleBBox);
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowMaskTarget.fbo);
       gl.viewport(0, 0, width, height);
+      gl.enable(gl.SCISSOR_TEST);
+      setScissor(circleBBox, width, height, SHADOW_COMPOSITE_PAD);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(copyProgram.program);
@@ -395,18 +477,33 @@ export function createWebGLRenderer({ canvas }) {
       gl.bindTexture(gl.TEXTURE_2D, shadowCircleTarget.tex);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.disable(gl.BLEND);
+      gl.disable(gl.SCISSOR_TEST);
     }
 
     // 3. 把合并后的阴影合成到主画布（形状外直接可见，玻璃内通过采样压暗）
-    compositeShadowTexture();
+    let compositeBBox = bottomBBox;
+    if (circleBBox) {
+      if (bottomBBox) {
+        bboxScratchC.minX = Math.min(bottomBBox.minX, circleBBox.minX);
+        bboxScratchC.minY = Math.min(bottomBBox.minY, circleBBox.minY);
+        bboxScratchC.maxX = Math.max(bottomBBox.maxX, circleBBox.maxX);
+        bboxScratchC.maxY = Math.max(bottomBBox.maxY, circleBBox.maxY);
+        compositeBBox = bboxScratchC;
+      } else {
+        compositeBBox = circleBBox;
+      }
+    }
+    compositeShadowTexture(compositeBBox);
   }
 
   // 冲浪小人：软阴影单独走一次阴影管线，绘制在玻璃之上
   function drawSurferShadow(surferPositions, surferFloatCount) {
-    renderShadowMask(shadowMaskTarget, surferPositions, surferFloatCount);
-    blurShadowTexture(shadowMaskTarget);
-    eraseShadowInterior(shadowMaskTarget, surferPositions, surferFloatCount);
-    compositeShadowTexture();
+    const bbox = computeBBox(surferPositions, surferFloatCount, bboxScratchA);
+    // 遮罩纹理随后只在本帧该区域被合成读取，下一帧阴影层会重新整体清空
+    renderShadowMask(shadowMaskTarget, surferPositions, surferFloatCount, bbox, false);
+    blurShadowTexture(shadowMaskTarget, bbox);
+    eraseShadowInterior(shadowMaskTarget, surferPositions, surferFloatCount, bbox);
+    compositeShadowTexture(bbox);
   }
 
   function prepare() {
