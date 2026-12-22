@@ -33,15 +33,25 @@ export function createProgram(gl, vsSource, fsSource) {
     gl.deleteProgram(program);
     return null;
   }
-  const uniforms = new Map();
+  // 一次性缓存所有活跃 uniform 位置，绘制时直接属性查找，避免每帧 Map 查询
+  const locations = Object.create(null);
+  const uniformCount = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) || 0;
+  for (let i = 0; i < uniformCount; i++) {
+    const info = gl.getActiveUniform(program, i);
+    if (!info) continue;
+    const loc = gl.getUniformLocation(program, info.name);
+    if (loc === null) continue;
+    locations[info.name] = loc;
+    if (info.size > 1 && info.name.indexOf('[') < 0) {
+      locations[`${info.name}[0]`] = loc;
+    }
+  }
   return {
     program,
     aPos: gl.getAttribLocation(program, 'a_pos'),
     loc(name) {
-      if (!uniforms.has(name)) {
-        uniforms.set(name, gl.getUniformLocation(program, name));
-      }
-      return uniforms.get(name);
+      const loc = locations[name];
+      return loc === undefined ? null : loc;
     },
   };
 }

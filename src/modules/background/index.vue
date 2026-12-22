@@ -195,6 +195,8 @@ function updateSwitchingFlag() {
 	store.bgSet.slideSwitching = slideSwitching || switchAnimating || !!switchCleanup;
 }
 
+
+
 /** 动画结束后统一重置样式和清理状态 */
 function onTransitionEnd() {
 	switchCleanup = null;
@@ -212,6 +214,10 @@ function onTransitionEnd() {
 	nextRef.value.style.opacity = '0';
 	nextRef.value.style.zIndex = '';
 	currentRef.value.style.opacity = '1';
+	// 空闲时让 prev-image 预先持有当前壁纸，下次切换无需等待旧图加载
+	if (currentSrc.value) {
+		prevSrc.value = currentSrc.value;
+	}
 	// 动画结束，解锁在线壁纸切换
 	onlineSwitching = false;
 	store.bgSet.onlineLoading = false;
@@ -388,9 +394,6 @@ function chooseAnimation(value){
 		animation = 'fade';
 	}
 	slideAnimationState.active = true;
-	slideAnimationState.animation = animation;
-	slideAnimationState.startTime = performance.now();
-	slideAnimationState.duration = DURATION;
 	switch(animation){
 		case 'fade':
 			fade();
@@ -457,14 +460,14 @@ function handler() {
 		// 强制浏览器回流，让上面的 opacity=0 先生效，再设置 opacity=1 才能触发过渡动画
 		void currentRef.value.offsetHeight;
 		slideAnimationState.active = true;
-		slideAnimationState.animation = 'fadeIn';
-		slideAnimationState.startTime = performance.now();
-		slideAnimationState.duration = 1;
 		currentRef.value.style.transition = 'opacity 1s ease';
 		currentRef.value.style.opacity = '1';
 		currentRef.value.addEventListener('transitionend', () => {
 			currentRef.value.style.transition = '';
 			clearSlideAnimationState();
+			if (currentSrc.value) {
+				prevSrc.value = currentSrc.value;
+			}
 			// 首次淡入结束，解锁在线壁纸切换
 			onlineSwitching = false;
 			store.bgSet.onlineLoading = false;
@@ -472,12 +475,14 @@ function handler() {
 			updateSwitchingFlag();
 		}, { once: true });
 		startOnlinePrefetch();
+		startLocalPrefetch();
 		return;
 	}
 	nextTick(() => {
 		chooseAnimation(switchAnimation.value);
 	})
 	startOnlinePrefetch();
+	startLocalPrefetch();
 }
 
 // ==================== 在线壁纸控制 ====================
@@ -486,6 +491,50 @@ function handler() {
 let onlineSwitching = false;
 /** 在线壁纸预取结果：展示当前壁纸期间提前获取并解码下一张 */
 let onlinePrefetch = null;
+/** 本地壁纸预取结果：提前随机取文件并预加载解码 */
+let localPrefetch = null;
+
+/** 本地壁纸来源标识，目录或来源变化后丢弃旧预取 */
+function getLocalSourceKey() {
+	return `${wallpaperSource.value}|${fileDirectory.value || ''}`;
+}
+
+/** 请求随机本地壁纸文件路径（Wallpaper Engine 或开发样本） */
+function requestLocalFilePath() {
+	if (process.env.NODE_ENV === 'production') {
+		return new Promise((resolve) => {
+			window.wallpaperRequestRandomFileForProperty('fileDirectory', (propertyName, filePath) => {
+				resolve(filePath ? 'file:///' + filePath : null);
+			});
+		});
+	}
+	return import('../../../samples/backgroundImages').then((mod) => {
+		const picsList = mod.default || [];
+		if (!picsList.length) return null;
+		const index = Math.round((picsList.length - 1) * Math.random());
+		return picsList[index] || null;
+	}).catch(() => null);
+}
+
+/** 提前随机取下一张本地壁纸并预加载解码，减少切换等待 */
+function startLocalPrefetch() {
+	if (wallpaperSource.value === 'online' || localPrefetch) return;
+	if (process.env.NODE_ENV === 'production' && !fileDirectory.value) return;
+	const key = getLocalSourceKey();
+	const promise = (async () => {
+		const path = await requestLocalFilePath();
+		if (!path) return null;
+		await preloadImage(path);
+		return path;
+	})().catch(() => null);
+	const entry = { key, promise };
+	localPrefetch = entry;
+	promise.then((result) => {
+		if (!result && localPrefetch === entry) {
+			localPrefetch = null;
+		}
+	});
+}
 
 /** 在线壁纸分类/关键词/分辨率组合标识，配置变化后丢弃旧预取 */
 function getOnlineSettingsKey() {
@@ -689,6 +738,9 @@ async function doSwitchBackgroundImage() {
 			}
 			nextSrc.value = filePath;
 			await preloadImage(filePath);
+			// 等待 next-image 元素本身加载解码完成，保证切换首帧可视化即可取得完整图层
+			await nextTick();
+			await waitForImageLoad(nextRef.value, 5000).catch(() => {});
 			saveWallpaperFileInfo(filePath);
 			if(nextBackSrc){
 				preBackSrc = nextBackSrc;
@@ -701,6 +753,19 @@ async function doSwitchBackgroundImage() {
 		if (wallpaperSource.value === 'online') {
 			await onlineSwitch();
 			return;
+		}
+
+		// 优先使用预取的本地壁纸，配置变化或预取失败时回退到正常获取
+		if (localPrefetch) {
+			const entry = localPrefetch;
+			localPrefetch = null;
+			if (entry.key === getLocalSourceKey()) {
+				const prefetchedPath = await entry.promise;
+				if (prefetchedPath) {
+					await processFile(prefetchedPath);
+					return;
+				}
+			}
 		}
 
 		if (process.env.NODE_ENV === 'production') {
@@ -805,6 +870,7 @@ function destroySlide() {
 	switchAnimating = false;
 	onlineSwitching = false;
 	onlinePrefetch = null;
+	localPrefetch = null;
 	clearSlideAnimationState();
 	store.bgSet.slideSwitching = false;
 	if(onlineErrorTimer){
@@ -1013,6 +1079,9 @@ function handleSwitchAnimationChange(val) {
 	preRef.value.style.opacity = '0';
 	nextRef.value.style.opacity = '0';
 	currentRef.value.style.opacity = '1';
+	if (currentSrc.value) {
+		prevSrc.value = currentSrc.value;
+	}
 	void preRef.value.offsetHeight;
 	preRef.value.style.transition = '';
 	nextRef.value.style.transition = '';

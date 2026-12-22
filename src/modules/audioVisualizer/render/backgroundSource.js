@@ -1,38 +1,143 @@
 import { createTexture } from './glUtils';
 import { slideAnimationState } from '../../background/slideState';
 
-// CSS ease 缓动（cubic-bezier(0.25, 0.1, 0.25, 1)）查找表，供已知切换动画直接按进度计算参数
-const EASE_TABLE_SIZE = 1024;
-const easeTable = new Float32Array(EASE_TABLE_SIZE + 1);
-(function buildEaseTable() {
-  const x1 = 0.25;
-  const y1 = 0.1;
-  const x2 = 0.25;
-  const y2 = 1;
-  const sample = (u, p1, p2) => {
-    const inv = 1 - u;
-    return 3 * inv * inv * u * p1 + 3 * inv * u * u * p2 + u * u * u;
-  };
-  for (let i = 0; i <= EASE_TABLE_SIZE; i++) {
-    const target = i / EASE_TABLE_SIZE;
-    let lo = 0;
-    let hi = 1;
-    for (let k = 0; k < 20; k++) {
-      const mid = (lo + hi) / 2;
-      if (sample(mid, x1, x2) < target) lo = mid;
-      else hi = mid;
-    }
-    easeTable[i] = sample((lo + hi) / 2, y1, y2);
-  }
-})();
+// CSS 状态解析工具：直接读取浏览器计算后的真实样式，保证可视化与背景动画严格同步
+const parseScratch = new Float64Array(16);
 
-function easeProgress(progress) {
-  if (progress <= 0) return 0;
-  if (progress >= 1) return 1;
-  const f = progress * EASE_TABLE_SIZE;
-  const i = Math.floor(f);
-  const frac = f - i;
-  return easeTable[i] + (easeTable[i + 1] - easeTable[i]) * frac;
+function parseNumbers(str, maxCount) {
+  let count = 0;
+  let i = 0;
+  const len = str.length;
+  while (i < len && count < maxCount) {
+    const ch = str.charCodeAt(i);
+    if (ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 44 || ch === 40 || ch === 41) {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < len) {
+      const c = str.charCodeAt(i);
+      if ((c >= 48 && c <= 57) || c === 45 || c === 43 || c === 46 || c === 101 || c === 69) {
+        i++;
+      } else {
+        break;
+      }
+    }
+    if (i > start) {
+      parseScratch[count++] = parseFloat(str.slice(start, i));
+    } else {
+      i++;
+    }
+  }
+  return count;
+}
+
+function parseLengthToken(token, reference) {
+  const s = token.trim();
+  if (!s) return 0;
+  const value = parseFloat(s);
+  if (Number.isNaN(value)) return 0;
+  return s.charCodeAt(s.length - 1) === 37 ? (value * reference) / 100 : value;
+}
+
+function parsePositionPair(str, width, height) {
+  const s = str.trim();
+  let split = s.indexOf(' ');
+  if (split < 0) split = s.indexOf('\t');
+  if (split < 0) {
+    const x = parseLengthToken(s, width);
+    return [x, height / 2];
+  }
+  return [parseLengthToken(s.slice(0, split), width), parseLengthToken(s.slice(split + 1), height)];
+}
+
+function applyComputedTransform(info, cs) {
+  let a = 1;
+  let b = 0;
+  let c = 0;
+  let d = 1;
+  let tx = 0;
+  let ty = 0;
+  const transform = cs.transform;
+  if (transform && transform !== 'none') {
+    if (transform.indexOf('matrix3d') === 0) {
+      if (parseNumbers(transform, 16) >= 16) {
+        a = parseScratch[0];
+        b = parseScratch[1];
+        c = parseScratch[4];
+        d = parseScratch[5];
+        tx = parseScratch[12];
+        ty = parseScratch[13];
+      }
+    } else if (transform.indexOf('matrix') === 0) {
+      if (parseNumbers(transform, 6) >= 6) {
+        a = parseScratch[0];
+        b = parseScratch[1];
+        c = parseScratch[2];
+        d = parseScratch[3];
+        tx = parseScratch[4];
+        ty = parseScratch[5];
+      }
+    }
+  }
+  const w = info.layoutW;
+  const h = info.layoutH;
+  let ox = w / 2;
+  let oy = h / 2;
+  const origin = cs.transformOrigin;
+  if (origin) {
+    const pair = parsePositionPair(origin, w, h);
+    ox = pair[0];
+    oy = pair[1];
+  }
+  const det = a * d - b * c || 1;
+  const ia = d / det;
+  const ib = -b / det;
+  const ic = -c / det;
+  const id = a / det;
+  const qx = ox + tx;
+  const qy = oy + ty;
+  info.invX = ia;
+  info.invY = ib;
+  info.invZ = ic;
+  info.invW = id;
+  info.biasX = ox - (ia * qx + ic * qy);
+  info.biasY = oy - (ib * qx + id * qy);
+}
+
+function applyComputedClip(info, cs) {
+  info.clipType = 0;
+  const clip = cs.clipPath;
+  if (!clip || clip === 'none') return;
+  if (clip.indexOf('circle') !== 0) return;
+  const open = clip.indexOf('(');
+  const close = clip.lastIndexOf(')');
+  if (open < 0 || close <= open) return;
+  const inner = clip.slice(open + 1, close);
+  const atIndex = inner.indexOf(' at ');
+  const radiusToken = atIndex >= 0 ? inner.slice(0, atIndex) : inner;
+  const centerToken = atIndex >= 0 ? inner.slice(atIndex + 4) : '50% 50%';
+  const w = info.layoutW;
+  const h = info.layoutH;
+  const radiusRef = Math.hypot(w, h) / Math.SQRT2;
+  const radius = parseLengthToken(radiusToken, radiusRef);
+  const center = parsePositionPair(centerToken, w, h);
+  info.clipType = 1;
+  info.clipCenterX = center[0];
+  info.clipCenterY = center[1];
+  info.clipRadiusX = radius;
+  info.clipRadiusY = radius;
+}
+
+function parseComputedBlur(cs) {
+  const filter = cs.filter;
+  if (!filter || filter === 'none') return 0;
+  const idx = filter.indexOf('blur(');
+  if (idx < 0) return 0;
+  const end = filter.indexOf(')', idx + 5);
+  const token = filter.slice(idx + 5, end < 0 ? filter.length : end);
+  const value = parseFloat(token);
+  return Number.isNaN(value) ? 0 : value;
 }
 
 // 背景采集：读取 DOM 实时状态（静态图、幻灯片切换多层、视频），维护纹理缓存与视频帧同步
@@ -148,37 +253,8 @@ export function createBackgroundSource({
   const activeKeysScratch = new Set();
   const slotsScratch = [];
 
-  function applyFastTransform(info, a, b, c, d, tx, ty) {
-    const w = info.layoutW;
-    const h = info.layoutH;
-    const det = a * d - b * c || 1;
-    const ia = d / det;
-    const ib = -b / det;
-    const ic = -c / det;
-    const id = a / det;
-    const ox = w / 2;
-    const oy = h / 2;
-    const qx = tx + ox;
-    const qy = ty + oy;
-    info.invX = ia;
-    info.invY = ib;
-    info.invZ = ic;
-    info.invW = id;
-    info.biasX = ox - (ia * qx + ic * qy);
-    info.biasY = oy - (ib * qx + id * qy);
-  }
-
-  function addFastLayer(el, opacity, z, order) {
-    if (!el || !el.complete || !el.naturalWidth) return false;
-    const src = el.currentSrc || el.src;
-    if (!src) return false;
-    const info = createLayerInfo(el, 'image', `img:${src}`);
-    info.opacity = opacity;
-    info.z = z;
-    info.order = order;
-    layerList.push(info);
-    return true;
-  }
+  const slideElementsScratch = [null, null, null];
+  const defaultSlideZ = [0, 1, 2];
 
   // 缓存背景 DOM 引用，避免每帧 querySelector；背景层被重建时自动重新获取
   const domRefs = {
@@ -218,85 +294,45 @@ export function createBackgroundSource({
     return domRefs;
   }
 
-  // 已知切换动画的快路径：直接按共享状态与动画进度生成图层，跳过 DOM 样式读取与 CSS 解析
-  function collectFastSlideLayers(refs) {
+  // 切换动画期间读取浏览器计算后的真实样式，保证可视化与背景严格同步
+  function collectComputedSlideLayers(refs) {
     const state = slideAnimationState;
-    if (!state.active || !state.animation || !(state.duration > 0)) return false;
-    const elapsed = (performance.now() - state.startTime) / (state.duration * 1000);
-    const progress = elapsed <= 0 ? 0 : elapsed >= 1 ? 1 : elapsed;
-    const e = easeProgress(progress);
-    const w = getWidth();
-    const h = getHeight();
+    if (!state.active) return false;
+    slideElementsScratch[0] = refs.currentEl;
+    slideElementsScratch[1] = refs.nextEl;
+    slideElementsScratch[2] = refs.prevEl;
     layerList.length = 0;
-
-    if (state.animation === 'fadeIn') {
-      if (e > 0.001) {
-        if (!addFastLayer(refs.currentEl, e, 0, 0)) return false;
-      }
-      return true;
+    for (let i = 0; i < 3; i++) {
+      const el = slideElementsScratch[i];
+      if (!el || !el.complete || !el.naturalWidth) continue;
+      const src = el.currentSrc || el.src;
+      if (!src) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const opacity = parseFloat(cs.opacity);
+      if (!(opacity > 0.001)) continue;
+      const info = createLayerInfo(el, 'image', `img:${src}`);
+      info.opacity = opacity > 1 ? 1 : opacity;
+      const z = parseInt(cs.zIndex, 10);
+      info.z = Number.isNaN(z) ? defaultSlideZ[i] : z;
+      info.order = 2 - i;
+      applyComputedTransform(info, cs);
+      applyComputedClip(info, cs);
+      info.filterBlur = parseComputedBlur(cs);
+      layerList.push(info);
     }
-
-    const prevEl = refs.prevEl;
-    const nextEl = refs.nextEl;
-    switch (state.animation) {
-      case 'fade': {
-        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
-        const prevOpacity = 1 - e;
-        if (prevOpacity > 0.001) {
-          if (!addFastLayer(prevEl, prevOpacity, 2, 0)) return false;
-        }
-        return true;
+    if (!layerList.length) return false;
+    // 按 z-index 从小到大绘制
+    for (let i = 1; i < layerList.length; i++) {
+      const current = layerList[i];
+      let j = i - 1;
+      while (j >= 0 && layerList[j].z > current.z) {
+        layerList[j + 1] = layerList[j];
+        j--;
       }
-      case 'slideLeft': {
-        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
-        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
-        applyFastTransform(layerList[0], 1, 0, 0, 1, w * (1 - e), 0);
-        applyFastTransform(layerList[1], 1, 0, 0, 1, -w * e, 0);
-        return true;
-      }
-      case 'slideUp': {
-        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
-        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
-        applyFastTransform(layerList[0], 1, 0, 0, 1, 0, h * (1 - e));
-        applyFastTransform(layerList[1], 1, 0, 0, 1, 0, -h * e);
-        return true;
-      }
-      case 'cover': {
-        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
-        if (!addFastLayer(nextEl, 1, 3, 1)) return false;
-        applyFastTransform(layerList[1], 1, 0, 0, 1, w * (1 - e), 0);
-        return true;
-      }
-      case 'wipe': {
-        if (!addFastLayer(prevEl, 1, 2, 0)) return false;
-        if (!addFastLayer(nextEl, 1, 3, 1)) return false;
-        const radiusRef = Math.hypot(w, h) / Math.SQRT2;
-        const next = layerList[1];
-        next.clipType = 1;
-        next.clipCenterX = w / 2;
-        next.clipCenterY = h / 2;
-        next.clipRadiusX = radiusRef * e;
-        next.clipRadiusY = radiusRef * e;
-        return true;
-      }
-      case 'zoomOut': {
-        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
-        const prevOpacity = 1 - e;
-        if (prevOpacity > 0.001) {
-          if (!addFastLayer(prevEl, prevOpacity, 2, 0)) return false;
-          const scale = 1 + 0.15 * e;
-          applyFastTransform(layerList[1], scale, 0, 0, scale, 0, 0);
-        }
-        return true;
-      }
-      case 'focus': {
-        if (!addFastLayer(nextEl, 1, 1, 1)) return false;
-        layerList[0].filterBlur = 8 * (1 - e);
-        return true;
-      }
-      default:
-        return false;
+      layerList[j + 1] = current;
     }
+    return true;
   }
 
   // 读取当前背景可见图层（纯状态驱动：静态图、幻灯片状态、视频）
@@ -315,7 +351,7 @@ export function createBackgroundSource({
     }
     const slide = refs.slide;
     if (slide && slide.style.display !== 'none') {
-      if (collectFastSlideLayers(refs)) {
+      if (collectComputedSlideLayers(refs)) {
         return layerList.length ? layerList : null;
       }
       // 空闲状态：只显示当前图片
