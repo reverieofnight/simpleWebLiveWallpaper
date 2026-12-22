@@ -34,7 +34,7 @@ const store = {
                 barFillEffect:'frosted',
                 barSemiOpacity:40,
                 barShadow:true,
-                circleFillEffect:'frosted',
+                circleFillEffect:'none',
                 circleSemiOpacity:20,
                 circleShadow:true,
                 showFPS:false,
