@@ -19,7 +19,7 @@ import { createBackgroundSource } from './backgroundSource';
 // 背景模糊缓存分辨率、底部低分辨率采样尺寸
 const BLUR_SCALE = 0.25;
 const BOTTOM_LOW_SCALE = 0.25;
-const SHADOW_SCALE = 1;
+const SHADOW_SCALE = 0.5;
 const BLUR_SIGMA = 8;
 const SHADOW_SIGMA = 12.5;
 const SHADOW_OFFSET = 5;
@@ -92,6 +92,7 @@ export function createWebGLRenderer({ canvas }) {
   let shadowMaskTarget = null;
   let shadowCircleTarget = null;
   let shadowBlurTarget = null;
+  let shadowBlurTargetB = null;
   let targetsReady = false;
   let alpha = 0;
   const waveSmoothBuffer = new Float32Array(BAR_COUNT);
@@ -117,18 +118,21 @@ export function createWebGLRenderer({ canvas }) {
     destroyTarget(gl, shadowMaskTarget);
     destroyTarget(gl, shadowCircleTarget);
     destroyTarget(gl, shadowBlurTarget);
+    destroyTarget(gl, shadowBlurTargetB);
     targetA = createTarget(gl, bgW, bgH);
     targetB = createTarget(gl, bgW, bgH);
     rawLowTarget = createTarget(gl, bgW, bgH);
     bottomLayerTarget = createTarget(gl, lowW, lowH);
     sceneTargetA = createTarget(gl, lowW, lowH);
     sceneTargetB = createTarget(gl, lowW, lowH);
-    shadowMaskTarget = createTarget(gl, shW, shH);
-    shadowCircleTarget = createTarget(gl, shW, shH);
+    // 阴影遮罩与内部擦除保持全分辨率保证边缘平滑，模糊缓冲使用半分辨率降低采样开销
+    shadowMaskTarget = createTarget(gl, width, height);
+    shadowCircleTarget = createTarget(gl, width, height);
     shadowBlurTarget = createTarget(gl, shW, shH);
+    shadowBlurTargetB = createTarget(gl, shW, shH);
     targetsReady = !!(
       targetA && targetB && rawLowTarget && bottomLayerTarget && sceneTargetA && sceneTargetB &&
-      shadowMaskTarget && shadowCircleTarget && shadowBlurTarget
+      shadowMaskTarget && shadowCircleTarget && shadowBlurTarget && shadowBlurTargetB
     );
   }
 
@@ -230,7 +234,7 @@ export function createWebGLRenderer({ canvas }) {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  // 对指定阴影遮罩做两遍高斯模糊（target → shadowBlurTarget → target）
+  // 对指定全分辨率阴影遮罩做两遍半分辨率高斯模糊，再升采样回全分辨率纹理
   function blurShadowTexture(target) {
     gl.useProgram(blurProgram.program);
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
@@ -242,6 +246,7 @@ export function createWebGLRenderer({ canvas }) {
     gl.uniform2f(blurProgram.loc('u_uvScale'), 1, 1);
     gl.uniform2f(blurProgram.loc('u_uvOffset'), 0, 0);
 
+    // 第一遍：水平模糊，从全分辨率遮罩采样到半分辨率缓冲
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTarget.fbo);
     gl.viewport(0, 0, shW, shH);
     gl.activeTexture(gl.TEXTURE0);
@@ -249,11 +254,27 @@ export function createWebGLRenderer({ canvas }) {
     gl.uniform2f(blurProgram.loc('u_step'), (SHADOW_SIGMA / 7) / width, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    // 第二遍：垂直模糊，结果写入另一半分辨率缓冲
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBlurTargetB.fbo);
     gl.viewport(0, 0, shW, shH);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadowBlurTarget.tex);
     gl.uniform2f(blurProgram.loc('u_step'), 0, (SHADOW_SIGMA / 7) / height);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // 升采样回全分辨率纹理，供全分辨率内部擦除与合成使用
+    gl.disable(gl.BLEND);
+    gl.useProgram(copyProgram.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.enableVertexAttribArray(copyProgram.aPos);
+    gl.vertexAttribPointer(copyProgram.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(copyProgram.loc('u_res'), width, height);
+    gl.uniform2f(copyProgram.loc('u_offset'), 0, 0);
+    gl.uniform1i(copyProgram.loc('u_tex'), 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.viewport(0, 0, width, height);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowBlurTargetB.tex);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -280,7 +301,7 @@ export function createWebGLRenderer({ canvas }) {
 
   function clearShadowTarget(target) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
-    gl.viewport(0, 0, shW, shH);
+    gl.viewport(0, 0, width, height);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -299,7 +320,7 @@ export function createWebGLRenderer({ canvas }) {
   // 在阴影纹理里擦除形状内部，只保留外侧投影
   function eraseShadowInterior(target, positions, floatCount) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
-    gl.viewport(0, 0, shW, shH);
+    gl.viewport(0, 0, width, height);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(solidProgram.program);
@@ -335,7 +356,7 @@ export function createWebGLRenderer({ canvas }) {
       blurShadowTexture(shadowCircleTarget);
       eraseShadowInterior(shadowCircleTarget, circlePositions, circleFloatCount);
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowMaskTarget.fbo);
-      gl.viewport(0, 0, shW, shH);
+      gl.viewport(0, 0, width, height);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(copyProgram.program);
@@ -596,6 +617,7 @@ export function createWebGLRenderer({ canvas }) {
     destroyTarget(gl, shadowMaskTarget);
     destroyTarget(gl, shadowCircleTarget);
     destroyTarget(gl, shadowBlurTarget);
+    destroyTarget(gl, shadowBlurTargetB);
     targetA = null;
     targetB = null;
     rawLowTarget = null;
@@ -605,6 +627,7 @@ export function createWebGLRenderer({ canvas }) {
     shadowMaskTarget = null;
     shadowCircleTarget = null;
     shadowBlurTarget = null;
+    shadowBlurTargetB = null;
     targetsReady = false;
     if (quadBuffer) gl.deleteBuffer(quadBuffer);
     if (shapeBuffer) gl.deleteBuffer(shapeBuffer);
