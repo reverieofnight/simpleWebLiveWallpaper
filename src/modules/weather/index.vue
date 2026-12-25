@@ -1,5 +1,5 @@
 <template>
-  <div class="weather-layer">
+  <div class="weather-layer" :style="{'--weather-scale': weatherCardScale}">
     <div class="weather-widget" :style="{opacity:lives.adcode ? 1 : 0}">
       <div class="top">
         <div class="weather">
@@ -22,458 +22,232 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, computed } from 'vue';
-import axios from 'axios';
-import { weatherToIcon, weatherMerge, weatherMergeList } from './weatherToIcon';
+import { onMounted, onUnmounted, reactive, ref, computed } from 'vue';
+import { weatherToIcon, weatherMerge } from './weatherToIcon';
 import { useStore } from '@/pinia';
-import dayjs from 'dayjs';
 import emitter from '@/utils/mitt';
-import adCodeMap from "@/assets/adCodeMap";
+import {
+  WEATHER_DEFAULTS,
+  WEATHER_REFRESH_INTERVAL,
+  WEATHER_INIT_DEBOUNCE,
+  WEATHER_MESSAGE_DURATION,
+  WEATHER_CLEAR_DELAY,
+  WEATHER_CARD_SIZE_MIN,
+  WEATHER_CARD_SIZE_MAX,
+  WEATHER_CARD_SIZE_DEFAULT,
+  WEATHER_MESSAGE_UPDATED,
+  WEATHER_MESSAGE_CACHE,
+  WEATHER_MESSAGE_FAILED,
+} from './constants';
+import { createWeatherService } from './weatherService';
+import { createWeatherEffect } from './effect';
+
 const store = useStore();
-const cityCode = computed(() => store.weatherSet.cityCode)
-const apiKey = computed(() => store.weatherSet.apiKey)
-let lives = reactive({
-  province:'',
-  city:'',
-  adcode:'',
-  weather:'',
-  temperature:'',
-  winddirection:'',
-  windpower:'',
-  humidity:'',
-  reporttime:'',
-  temperature_float:'',
-  humidity_float:'',
-})
-let timer = '';
-let messageTimer = '';
-const refreshInterval = 10 * 60 * 1000;
+const cityCode = computed(() => store.weatherSet.cityCode);
+const apiKey = computed(() => store.weatherSet.apiKey);
+//天气卡片大小缩放（50% ~ 200%，默认 100%）
+const weatherCardScale = computed(() => {
+  const raw = store.weatherSet.weatherCardSize;
+  const value = typeof raw === 'number' ? raw : WEATHER_CARD_SIZE_DEFAULT;
+  return Math.min(WEATHER_CARD_SIZE_MAX, Math.max(WEATHER_CARD_SIZE_MIN, value)) / 100;
+});
+
+const lives = reactive({ ...WEATHER_DEFAULTS });
 const message = reactive({
-  value:'天气数据已更新',
-  opacity:0,
-})
-//初始化防抖定时器
-let initTimer = '';
-function init(){
-  if(initTimer){
+  value: WEATHER_MESSAGE_UPDATED,
+  opacity: 0,
+});
+const weatherCanvas = ref(null);
+
+let timer = 0;
+let messageTimer = 0;
+let initTimer = 0;
+let clearDataTimer = 0;
+
+const weatherEffect = createWeatherEffect({
+  getCanvas: () => weatherCanvas.value,
+  getFpsLimit: () => store.fpsLimit,
+});
+
+const weatherService = createWeatherService({
+  getApiKey: () => apiKey.value,
+  getCityCode: () => cityCode.value,
+  setCityCode: (code) => {
+    store.weatherSet.cityCode = code;
+  },
+  onData: (data, source) => setWeatherData(data, source),
+  onError: () => showMessage(WEATHER_MESSAGE_FAILED),
+});
+
+function clearTimers() {
+  if (initTimer) {
     clearTimeout(initTimer);
+    initTimer = 0;
+  }
+  if (timer) {
+    clearInterval(timer);
+    timer = 0;
+  }
+  if (messageTimer) {
+    clearTimeout(messageTimer);
+    messageTimer = 0;
+  }
+  if (clearDataTimer) {
+    clearTimeout(clearDataTimer);
+    clearDataTimer = 0;
+  }
+}
+
+function init() {
+  if (initTimer) {
+    clearTimeout(initTimer);
+    initTimer = 0;
+  }
+  // 取消上次关闭后尚未执行的数据清空，避免误清新数据
+  if (clearDataTimer) {
+    clearTimeout(clearDataTimer);
+    clearDataTimer = 0;
   }
   initTimer = setTimeout(() => {
+    initTimer = 0;
     console.log('初始化天气层');
-    if(!apiKey.value){
+    if (!apiKey.value) {
+      if (timer) {
+        clearInterval(timer);
+        timer = 0;
+      }
       return;
     }
     getWeather();
-    if(timer){
+    if (timer) {
       clearInterval(timer);
     }
     timer = setInterval(() => {
       getWeather();
-    },refreshInterval)
-  }, 100);
+    }, WEATHER_REFRESH_INTERVAL);
+  }, WEATHER_INIT_DEBOUNCE);
 }
-function getWeather(){
-  waitCityCode().then(() => {
-    let city = cityCode.value;
-    let key = apiKey.value;
-    let data = {
-      key:key,
-      city:city,
-      extensions:'base'
-    }
-    axios({
-      url:'https://restapi.amap.com/v3/weather/weatherInfo',
-      method:'get',
-      params:data,
-      timeout:8000
-    }).then((res) => {
-      if(res.status === 200 && res.data && res.data.status === '1' && res.data.lives && res.data.lives[0]){
-        let data = res.data.lives[0];
-        console.log('实时天气',data);
-        setWeatherData(data);
-        localStorage.setItem('lives',JSON.stringify(data));
-      } else {
-        console.log('天气获取失败',res.data);
-        if(!getOfflineWeather()){
-          showMessage('天气获取失败');
-        }
-      }
-    })
-    .catch((err) => {
-      console.log('err',err);
-      if(!getOfflineWeather()){
-        showMessage('天气获取失败');
-      }
-    })
-    .finally(() => {
-      
-    })
-  })
-  .catch((err) => {
-    console.log(err);
-    if(!getOfflineWeather()){
-      showMessage('天气获取失败');
-    }
-  })
+
+function getWeather() {
+  weatherService.fetchWeather();
 }
-function waitCityCode(){
-  return new Promise((resolve, reject) => {
-    if(!cityCode.value){
-      //尝试ip定位
-      let data = {
-        key:apiKey.value
-      }
-      axios({
-        url:'https://restapi.amap.com/v3/ip',
-        method:'get',
-        params:data,
-        timeout:8000
-      })
-      .then((res) => {
-        if(res.status === 200 && res.data && res.data.status === '1' && res.data.adcode){
-          console.log('ip定位结果',res.data);
-          let adcode = adCodeMap[res.data.city];
-          if(!adcode){
-            reject('ip定位城市编码匹配失败');
-            return;
-          }
-          store.weatherSet.cityCode = adcode;
-          resolve();
-        } else {
-          reject('ip定位失败');
-        }
-      })
-      .catch((err) => {
-        reject('ip定位失败');
-      })
-    } else {
-      resolve();
-    }
-  })
-}
-//获取离线数据，返回是否成功使用缓存
-function getOfflineWeather(){
-  try {
-    let tempLives = JSON.parse(localStorage.getItem('lives'))
-    if(tempLives && tempLives.reporttime){
-      let now = dayjs().valueOf();
-      let old = dayjs(tempLives.reporttime).valueOf();
-      let dt = now - old;
-      if(dt <= 1 * 60 * 60 * 1000){
-        setWeatherData(tempLives);
-        console.log('离线天气',tempLives);
-        return true;
-      } else {
-        console.log('离线天气数据过时');
-      }
-    }
-  } catch (err) {
-    console.log('离线天气数据解析失败',err);
-  }
-  return false;
-}
+
 //设置天气并且判断是否开启特效
-function setWeatherData(data){
-  Object.assign(lives,data);
-  showMessage();
-  if(lives.weather){
-    // lives.weather = '中雪';
-    let weather = weatherMerge(lives.weather);
-    if(weather === '雨'){
-      //开启下雨效果
-      startWeatherEffect('rain');
-    } else if(weather === '雪'){
-      //开启下雪效果
-      startWeatherEffect('snow');
-    } else if(weather === '雨夹雪'){
-      //雨夹雪同时飘雨和雪
-      startWeatherEffect('sleet');
-    } else {
-      stopWeatherEffect();
-    }
+function setWeatherData(data, source = 'network') {
+  Object.assign(lives, WEATHER_DEFAULTS, data);
+  showMessage(source === 'cache' ? WEATHER_MESSAGE_CACHE : WEATHER_MESSAGE_UPDATED);
+  if (!lives.weather) {
+    weatherEffect.stop();
+    return;
+  }
+  const weather = weatherMerge(lives.weather);
+  if (weather === '雨') {
+    //开启下雨效果
+    weatherEffect.start('rain', lives.weather);
+  } else if (weather === '雪') {
+    //开启下雪效果
+    weatherEffect.start('snow', lives.weather);
+  } else if (weather === '雨夹雪') {
+    //雨夹雪同时飘雨和雪
+    weatherEffect.start('sleet', lives.weather);
+  } else {
+    weatherEffect.stop();
   }
 }
+
 //显示天气提示
-function showMessage(text = '天气数据已更新'){
+function showMessage(text = WEATHER_MESSAGE_UPDATED) {
   message.value = text;
   message.opacity = 1;
-  if(messageTimer){
+  if (messageTimer) {
     clearTimeout(messageTimer);
   }
   messageTimer = setTimeout(() => {
+    messageTimer = 0;
     message.opacity = 0;
-  },5000)
+  }, WEATHER_MESSAGE_DURATION);
 }
+
 //计算是否舒适
-function calcComfort(humidity){
-  if(humidity >= 40 && humidity <= 70){
-    return 'smile'
-  } else {
-    return 'cry'
+function calcComfort(humidity) {
+  if (humidity >= 40 && humidity <= 70) {
+    return 'smile';
   }
+  return 'cry';
 }
-//天气特效实现（雨、雪、雨夹雪）
-let weatherCanvas = '';
-let ctx = '';
-const rainArr = [];
-const snowArr = [];
-const SPEED_BASE_HEIGHT = 1080;//速度基准屏幕高度，实际速度会按当前屏幕高度等比缩放
-const SNOW_FALL_SPEED = 300;//以 1080p 高度为基准的雪花下落速度(px/s)
-let activeEffect = ''; // '' | 'rain' | 'snow' | 'sleet'
-let rainTarget = 0;
-let snowTarget = 0;
-let effectRaf = 0;
-let lastDrawTime = 0;
-let effectTime = 0;
-const fpsLimit = computed(() => store.fpsLimit);
+
+function handleWindowResize() {
+  weatherEffect.resize();
+}
+
 onMounted(() => {
-  weatherCanvas = document.getElementById('weather-canvas');
-  resizeWeatherCanvas();
-  ctx = weatherCanvas.getContext('2d');
-  emitter.on('windowResize', () => {
-    resizeWeatherCanvas();
-  })
-})
-function resizeWeatherCanvas(){
-  if(!weatherCanvas){
-    return;
-  }
-  weatherCanvas.width = window.innerWidth;
-  weatherCanvas.height = window.innerHeight;
-}
-function startWeatherEffect(type){
-  if(activeEffect === type){
-    updateEffectTargets(type);
-    syncParticles();
-    return;
-  }
-  stopWeatherEffect();
-  activeEffect = type;
-  updateEffectTargets(type);
-  syncParticles();
-  if(!ctx){
-    return;
-  }
-  lastDrawTime = 0;
-  effectRaf = requestAnimationFrame(drawWeatherEffect);
-}
-function stopWeatherEffect(){
-  activeEffect = '';
-  if(effectRaf){
-    cancelAnimationFrame(effectRaf);
-    effectRaf = 0;
-  }
-  rainArr.length = 0;
-  snowArr.length = 0;
-  rainTarget = 0;
-  snowTarget = 0;
-  lastDrawTime = 0;
-  effectTime = 0;
-  if(ctx && weatherCanvas){
-    ctx.clearRect(0,0,weatherCanvas.width,weatherCanvas.height);
-  }
-}
-function updateEffectTargets(type){
-  rainTarget = 0;
-  snowTarget = 0;
-  if(type === 'rain'){
-    rainTarget = getRainCount();
-  } else if(type === 'snow'){
-    snowTarget = getSnowCount();
-  } else if(type === 'sleet'){
-    rainTarget = 120;
-    snowTarget = 70;
-  }
-}
-//根据雨势等级计算雨滴数量
-function getRainCount(){
-  let level = weatherMergeList['雨'].indexOf(lives.weather);
-  if(level === -1){
-    level = 2;
-  }
-  return Math.min(560, 60 + level * 28);
-}
-//根据雪势等级计算雪花数量
-function getSnowCount(){
-  const snowCounts = [30, 45, 60, 90, 130, 180, 75, 110, 155, 30];
-  let level = weatherMergeList['雪'].indexOf(lives.weather);
-  if(level === -1){
-    level = 2;
-  }
-  return snowCounts[level];
-}
-function syncParticles(){
-  const needRain = activeEffect === 'rain' || activeEffect === 'sleet';
-  const needSnow = activeEffect === 'snow' || activeEffect === 'sleet';
-  if(needRain){
-    while(rainArr.length < rainTarget){
-      rainArr.push(createRain(Math.random() * window.innerHeight));
-    }
-    if(rainArr.length > rainTarget){
-      rainArr.length = rainTarget;
-    }
-  } else {
-    rainArr.length = 0;
-  }
-  if(needSnow){
-    while(snowArr.length < snowTarget){
-      snowArr.push(createSnow(Math.random() * window.innerHeight));
-    }
-    if(snowArr.length > snowTarget){
-      snowArr.length = snowTarget;
-    }
-  } else {
-    snowArr.length = 0;
-  }
-}
-function createRain(y){
-  const depth = Math.random();
-  const width = window.innerWidth;
-  return {
-    x: Math.random() * (width + 120) - 120,
-    y,
-    length: 8 + depth * 14,
-    slant: 0.18 + Math.random() * 0.1,
-    speed: 850 + depth * 650,
-    lineWidth: 1 + depth * 0.9,
-    opacity: 0.2 + depth * 0.35,
-  };
-}
-function createSnow(y){
-  const radius = Math.random() * 2.5 + 1;
-  const depth = (radius - 1) / 2.5;
-  return {
-    x: Math.random() * window.innerWidth,
-    y,
-    radius,
-    speed: SNOW_FALL_SPEED,
-    drift: (Math.random() - 0.5) * 24,
-    swayAmp: 8 + Math.random() * 16,
-    swayFreq: 0.6 + Math.random() * 1.4,
-    phase: Math.random() * Math.PI * 2,
-    opacity: 0.45 + depth * 0.5,
-  };
-}
-function drawWeatherEffect(now){
-  if(!activeEffect || !ctx){
-    return;
-  }
-  if(!lastDrawTime){
-    lastDrawTime = now;
-  }
-  const minFrameTime = fpsLimit.value > 0 ? 1000 / fpsLimit.value : 0;
-  const elapsed = now - lastDrawTime;
-  if(minFrameTime && elapsed < minFrameTime){
-    effectRaf = requestAnimationFrame(drawWeatherEffect);
-    return;
-  }
-  lastDrawTime = now;
-  const dt = Math.min(elapsed / 1000, 0.1);
-  const width = weatherCanvas.width;
-  const height = weatherCanvas.height;
-  const speedScale = height / SPEED_BASE_HEIGHT;
-  effectTime += dt;
-  ctx.clearRect(0,0,width,height);
-  //绘制雨滴下落
-  ctx.lineCap = 'round';
-  for(const e of rainArr){
-    ctx.beginPath();
-    ctx.strokeStyle = 'rgba(255,255,255,' + e.opacity + ')';
-    ctx.lineWidth = e.lineWidth;
-    ctx.moveTo(e.x, e.y);
-    ctx.lineTo(e.x + e.length * e.slant, e.y + e.length);
-    ctx.stroke();
-    e.x += e.speed * e.slant * speedScale * dt;
-    e.y += e.speed * speedScale * dt;
-    if(e.y > height + e.length){
-      e.y = -e.length - Math.random() * 30;
-      e.x = Math.random() * (width + 120) - 120;
-    }
-  }
-  //绘制雪花飘落
-  for(const e of snowArr){
-    const drawX = e.x + Math.sin(e.phase + effectTime * e.swayFreq) * e.swayAmp;
-    ctx.beginPath();
-    ctx.arc(drawX,e.y,e.radius,0,Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,' + e.opacity + ')';
-    ctx.fill();
-    e.y += e.speed * speedScale * dt;
-    e.x += e.drift * speedScale * dt;
-    if(e.x < -e.swayAmp - e.radius){
-      e.x = width + e.swayAmp + e.radius;
-    } else if(e.x > width + e.swayAmp + e.radius){
-      e.x = -e.swayAmp - e.radius;
-    }
-    if(e.y - e.radius > height){
-      e.y = -e.radius - Math.random() * 40;
-      e.x = Math.random() * width;
-    }
-  }
-  effectRaf = requestAnimationFrame(drawWeatherEffect);
-}
+  weatherEffect.resize();
+  emitter.on('windowResize', handleWindowResize);
+});
 
-// 阴天效果
+onUnmounted(() => {
+  clearTimers();
+  weatherService.cancelPending();
+  emitter.off('windowResize', handleWindowResize);
+  weatherEffect.destroy();
+});
 
-function destroy(){
-  //清除定时器
-  if(initTimer){
-    clearTimeout(initTimer);
-    initTimer = '';
-  }
-  if(timer){
-    clearInterval(timer);
-    timer = '';
-  }
-  if(messageTimer){
-    clearTimeout(messageTimer);
-    messageTimer = '';
-  }
+function destroy() {
+  clearTimers();
+  weatherService.cancelPending();
   message.opacity = 0;
   //结束天气特效
-  stopWeatherEffect();
+  weatherEffect.stop();
   //隐藏天气层
-  if(lives.adcode){
+  if (lives.adcode) {
     lives.adcode = '';
-    setTimeout(() => {
-      //清除数据
-      for(let key in lives){
-        lives[key] = '';
-      }
-    }, 1000);
+    clearDataTimer = setTimeout(() => {
+      clearDataTimer = 0;
+      Object.assign(lives, WEATHER_DEFAULTS);
+    }, WEATHER_CLEAR_DELAY);
   }
-  
 }
+
 defineExpose({
   init,
   destroy,
-  getWeather
-})
+  getWeather,
+});
 </script>
 
 <style lang="less" scoped>
 .weather-layer{
-  
+  // 以 1920px 宽为基准的缩放单位，1920px 宽时为 18px 基础字号（旧基准 20px 缩小 10%），带上下限避免极端屏幕下过小或过大
+  --weather-u: clamp(10.8px, 0.9375vw, 36px);
+
   .weather-widget{
     position: absolute;
     right:5%;
     top:10%;
     color:white;
     text-shadow: 0 0 5px rgba(0,0,0,0.7);
-    font-size: 20px;
-    border-radius: 10px;
-    width:180px;
-    height:140px;
+    font-size: var(--weather-u);
+    border-radius: calc(var(--weather-u) * 0.5);
+    width: calc(var(--weather-u) * 9);
+    height: calc(var(--weather-u) * 7);
     font-family: 'Microsoft YaHei','SimHei';
     transition: opacity 1s ease;
+    // 以卡片中心为原点缩放，避免缩放时中心位置漂移
+    transform: scale(var(--weather-scale, 1));
+    transform-origin: center center;
     .top{
       display: flex;
-      height:90px;
+      height: calc(var(--weather-u) * 4.5);
       .weather{
         width:40%;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
+        svg{
+          width: calc(var(--weather-u) * 2.5);
+          height: calc(var(--weather-u) * 2.5);
+        }
       }
       .right{
         width:60%;
@@ -482,19 +256,23 @@ defineExpose({
         align-items: center;
         justify-content: center;
         .temperature{
-          font-size: 40px;
+          font-size: calc(var(--weather-u) * 2);
         }
         .humidity{
           width: 100%;
           display: flex;
           align-items: center;
           justify-content: space-evenly;
+          svg{
+            width: calc(var(--weather-u) * 1.5);
+            height: calc(var(--weather-u) * 1.5);
+          }
         }
       }
     }
     .city{
       text-align: center;
-      font-size: 30px;
+      font-size: calc(var(--weather-u) * 1.5);
     }
     .message{
       text-align: center;

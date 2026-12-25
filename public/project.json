@@ -10,6 +10,7 @@
         "ui_backgroundType": "background Type",
         "ui_focusAnimation": "focus",
         "ui_cityCode": "city Code",
+        "ui_weatherCardSize": "weather Card Size (%)",
         "ui_clockDateFormat": "date Language",
         "ui_clockDateFormat_en": "English",
         "ui_clockDateFormat_zh": "Chinese",
@@ -156,6 +157,7 @@
         "ui_backgroundType": "背景类型",
         "ui_focusAnimation": "对焦",
         "ui_cityCode": "城市编码",
+        "ui_weatherCardSize": "天气卡片大小（%）",
         "ui_clockDateFormat": "日期语言",
         "ui_clockDateFormat_en": "英文",
         "ui_clockDateFormat_zh": "中文",
@@ -301,7 +303,7 @@
       "apiKey": {
         "condition": "showWeather.value == true",
         "index": 15,
-        "order": 156,
+        "order": 157,
         "text": "ui_apiKey",
         "type": "textinput",
         "value": ""
@@ -309,12 +311,12 @@
       "apihelp": {
         "condition": "showWeather.value == true",
         "index": 16,
-        "order": 157,
+        "order": 158,
         "text": "<a href='https://steamcommunity.com/sharedfiles/filedetails/?id=3277017252' >没有apiKey?点击这里查看帮助</a>"
       },
       "audioVisualizer": {
         "index": 17,
-        "order": 160,
+        "order": 161,
         "text": "ui_audioVisualizer",
         "type": "bool",
         "value": true
@@ -344,7 +346,7 @@
       "cityCode": {
         "condition": "showWeather.value == true",
         "index": 14,
-        "order": 155,
+        "order": 156,
         "text": "ui_cityCode",
         "type": "textinput",
         "value": "110000"
@@ -608,20 +610,20 @@
       },
       "sectionWeatherDivider": {
         "index": 39,
-        "order": 158,
+        "order": 159,
         "style": "fade",
         "type": "divider"
       },
       "sectionVisualizerTitle": {
         "index": 40,
-        "order": 159,
+        "order": 160,
         "text": "ui_sectionVisualizer",
         "type": "title"
       },
       "enableBar": {
         "condition": "audioVisualizer.value == true",
         "index": 19,
-        "order": 165,
+        "order": 166,
         "text": "ui_enableBar",
         "type": "bool",
         "value": true
@@ -643,7 +645,7 @@
             "value": "wave"
           }
         ],
-        "order": 166,
+        "order": 167,
         "text": "ui_bottomStyle",
         "type": "combo",
         "value": "bar"
@@ -651,7 +653,7 @@
       "enableCircle": {
         "condition": "audioVisualizer.value == true",
         "index": 18,
-        "order": 161,
+        "order": 162,
         "text": "ui_enableCircle",
         "type": "bool",
         "value": true
@@ -673,7 +675,7 @@
             "value": "frosted"
           }
         ],
-        "order": 167,
+        "order": 168,
         "text": "ui_barFillEffect",
         "type": "combo",
         "value": "frosted"
@@ -683,7 +685,7 @@
         "index": 22,
         "max": 100,
         "min": 0,
-        "order": 168,
+        "order": 169,
         "step": 1,
         "text": "ui_barSemiOpacity",
         "type": "slider",
@@ -692,7 +694,7 @@
       "barShadow": {
         "condition": "audioVisualizer.value == true && enableBar.value == true",
         "index": 26,
-        "order": 169,
+        "order": 170,
         "text": "ui_barShadow",
         "type": "bool",
         "value": true
@@ -714,7 +716,7 @@
             "value": "frosted"
           }
         ],
-        "order": 162,
+        "order": 163,
         "text": "ui_circleFillEffect",
         "type": "combo",
         "value": "none"
@@ -724,7 +726,7 @@
         "index": 23,
         "max": 100,
         "min": 0,
-        "order": 163,
+        "order": 164,
         "step": 1,
         "text": "ui_circleSemiOpacity",
         "type": "slider",
@@ -733,7 +735,7 @@
       "circleShadow": {
         "condition": "audioVisualizer.value == true && enableCircle.value == true",
         "index": 25,
-        "order": 164,
+        "order": 165,
         "text": "ui_circleShadow",
         "type": "bool",
         "value": true
@@ -791,7 +793,7 @@
       "showFPS": {
         "condition": "audioVisualizer.value == true",
         "index": 24,
-        "order": 170,
+        "order": 171,
         "text": "ui_showFPS",
         "type": "bool",
         "value": false
@@ -802,6 +804,17 @@
         "text": "ui_showWeather",
         "type": "bool",
         "value": true
+      },
+      "weatherCardSize": {
+        "condition": "showWeather.value == true",
+        "index": 71,
+        "max": 200,
+        "min": 50,
+        "order": 155,
+        "step": 5,
+        "text": "ui_weatherCardSize",
+        "type": "slider",
+        "value": 100
       },
       "switchAnimation": {
         "condition": "showBackground.value == true && backgroundType.value == \"slide\"",

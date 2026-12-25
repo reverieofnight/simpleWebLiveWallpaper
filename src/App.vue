@@ -124,6 +124,10 @@ onMounted(() => {
             weatherModuleRef.value.destroy();
           }
         }
+        //天气卡片大小
+        if(properties.weatherCardSize){
+          store.weatherSet.weatherCardSize = properties.weatherCardSize.value;
+        }
         //城市编码
         if(properties.cityCode){
           let cityCode = properties.cityCode.value;

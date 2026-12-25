@@ -24,6 +24,7 @@ const store = {
             },
             weatherSet:{
                 showWeather:false,
+                weatherCardSize:100,
                 cityCode:'',
                 apiKey:'',
             },
