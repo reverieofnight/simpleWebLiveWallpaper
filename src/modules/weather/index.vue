@@ -17,6 +17,7 @@
       <div class="city">{{ lives.city }}</div>
       <div class="message" :style="{opacity:message.opacity}">{{ message.value }}</div>
     </div>
+    <div class="weather-fps" v-show="showWeatherFPS && effectFps > 0">FPS:{{ effectFps }}</div>
     <canvas id="weather-canvas" ref="weatherCanvas"></canvas>
   </div>
 </template>
@@ -54,6 +55,8 @@ const weatherCardScale = computed(() => {
 });
 //是否隐藏天气卡片
 const hideWeatherCard = computed(() => store.weatherSet.weatherHideCard === true);
+const showWeatherFPS = computed(() => store.weatherSet.weatherShowFPS === true);
+const effectFps = ref(0);
 
 const lives = reactive({ ...WEATHER_DEFAULTS });
 const message = reactive({
@@ -70,6 +73,9 @@ let clearDataTimer = 0;
 const weatherEffect = createWeatherEffect({
   getCanvas: () => weatherCanvas.value,
   getFpsLimit: () => store.fpsLimit,
+  onFps: (fps) => {
+    effectFps.value = fps;
+  },
 });
 
 const weatherService = createWeatherService({
@@ -309,6 +315,16 @@ defineExpose({
     svg{
       filter: drop-shadow(0 0 3px rgba(0,0,0,0.4));
     }
+  }
+  .weather-fps{
+    position: absolute;
+    left: 100px;
+    top: 112px;
+    font: 20px Arial;
+    color: rgba(255,255,255,0.75);
+    text-shadow: 0 0 3px rgba(0,0,0,0.5);
+    pointer-events: none;
+    white-space: nowrap;
   }
   #weather-canvas{
     position: absolute;

@@ -17,6 +17,7 @@ export const WEATHER_PROPERTY_KEYS = [
   'weatherHideCard',
   'weatherEffect',
   'weatherEffectType',
+  'weatherShowFPS',
 ];
 export const WEATHER_EFFECT_TYPE_AUTO = 'auto';
 export const WEATHER_EFFECT_TYPES = ['rain', 'snow', 'sleet'];

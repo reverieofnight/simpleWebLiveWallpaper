@@ -17,6 +17,7 @@
         "ui_weatherEffectType_rain": "Rain",
         "ui_weatherEffectType_snow": "Snow",
         "ui_weatherEffectType_sleet": "Sleet",
+        "ui_weatherShowFPS": "show Weather Effect FPS",
         "ui_weatherHideCard": "hide Weather Card",
         "ui_clockDateFormat": "date Language",
         "ui_clockDateFormat_en": "English",
@@ -171,6 +172,7 @@
         "ui_weatherEffectType_rain": "雨",
         "ui_weatherEffectType_snow": "雪",
         "ui_weatherEffectType_sleet": "雨夹雪",
+        "ui_weatherShowFPS": "显示天气特效FPS",
         "ui_weatherHideCard": "隐藏天气卡片",
         "ui_clockDateFormat": "日期语言",
         "ui_clockDateFormat_en": "英文",
@@ -317,7 +319,7 @@
       "apiKey": {
         "condition": "showWeather.value == true",
         "index": 15,
-        "order": 133,
+        "order": 134,
         "text": "ui_apiKey",
         "type": "textinput",
         "value": ""
@@ -325,7 +327,7 @@
       "apihelp": {
         "condition": "showWeather.value == true",
         "index": 16,
-        "order": 134,
+        "order": 135,
         "text": "<a href='https://steamcommunity.com/sharedfiles/filedetails/?id=3277017252' >没有apiKey?点击这里查看帮助</a>"
       },
       "audioVisualizer": {
@@ -360,7 +362,7 @@
       "cityCode": {
         "condition": "showWeather.value == true",
         "index": 14,
-        "order": 132,
+        "order": 133,
         "text": "ui_cityCode",
         "type": "textinput",
         "value": "110000"
@@ -378,7 +380,7 @@
             "value": "12"
           }
         ],
-        "order": 138,
+        "order": 139,
         "text": "ui_clockHourFormat",
         "type": "combo",
         "value": "24"
@@ -386,7 +388,7 @@
       "clockShowSeconds": {
         "condition": "showClock.value == true",
         "index": 29,
-        "order": 142,
+        "order": 143,
         "text": "ui_clockShowSeconds",
         "type": "bool",
         "value": true
@@ -404,7 +406,7 @@
             "value": "zh"
           }
         ],
-        "order": 147,
+        "order": 148,
         "text": "ui_clockDateFormat",
         "type": "combo",
         "value": "zh"
@@ -414,7 +416,7 @@
         "index": 31,
         "max": 100,
         "min": 0,
-        "order": 160,
+        "order": 161,
         "step": 1,
         "text": "ui_clockOpacity",
         "type": "slider",
@@ -445,7 +447,7 @@
             "value": "cascadiaMono"
           }
         ],
-        "order": 155,
+        "order": 156,
         "text": "ui_clockFont",
         "type": "combo",
         "value": "bahnschrift"
@@ -455,7 +457,7 @@
         "index": 33,
         "max": 200,
         "min": 50,
-        "order": 157,
+        "order": 158,
         "step": 5,
         "text": "ui_clockFontSize",
         "type": "slider",
@@ -475,14 +477,14 @@
       },
       "sectionClockTitle": {
         "index": 36,
-        "order": 136,
+        "order": 137,
         "text": "ui_sectionClock",
         "type": "title"
       },
       "clockShowDate": {
         "condition": "showClock.value == true",
         "index": 41,
-        "order": 144,
+        "order": 145,
         "text": "ui_clockShowDate",
         "type": "bool",
         "value": true
@@ -490,7 +492,7 @@
       "clockShowYear": {
         "condition": "showClock.value == true",
         "index": 42,
-        "order": 145,
+        "order": 146,
         "text": "ui_clockShowYear",
         "type": "bool",
         "value": false
@@ -498,7 +500,7 @@
       "clockShowWeekday": {
         "condition": "showClock.value == true",
         "index": 43,
-        "order": 146,
+        "order": 147,
         "text": "ui_clockShowWeekday",
         "type": "bool",
         "value": true
@@ -524,7 +526,7 @@
             "value": "monthDay"
           }
         ],
-        "order": 148,
+        "order": 149,
         "text": "ui_clockDateStyle",
         "type": "combo",
         "value": "text"
@@ -546,7 +548,7 @@
             "value": "slow"
           }
         ],
-        "order": 143,
+        "order": 144,
         "text": "ui_clockColonStyle",
         "type": "combo",
         "value": "blink"
@@ -554,7 +556,7 @@
       "clockShowPeriod": {
         "condition": "showClock.value == true && clockHourFormat.value == \"12\"",
         "index": 46,
-        "order": 139,
+        "order": 140,
         "text": "ui_clockShowPeriod",
         "type": "bool",
         "value": true
@@ -562,7 +564,7 @@
       "clockPadZero": {
         "condition": "showClock.value == true",
         "index": 47,
-        "order": 141,
+        "order": 142,
         "text": "ui_clockPadZero",
         "type": "bool",
         "value": true
@@ -570,7 +572,7 @@
       "clockAntiBurnIn": {
         "condition": "showClock.value == true",
         "index": 48,
-        "order": 167,
+        "order": 168,
         "text": "ui_clockAntiBurnIn",
         "type": "bool",
         "value": true
@@ -578,7 +580,7 @@
       "clockColor": {
         "condition": "showClock.value == true && clockAutoColor.value == false",
         "index": 49,
-        "order": 159,
+        "order": 160,
         "text": "ui_clockColor",
         "type": "color",
         "value": "1 1 1"
@@ -586,7 +588,7 @@
       "clockTextShadow": {
         "condition": "showClock.value == true",
         "index": 50,
-        "order": 161,
+        "order": 162,
         "text": "ui_clockTextShadow",
         "type": "bool",
         "value": true
@@ -596,7 +598,7 @@
         "index": 51,
         "max": 100,
         "min": 0,
-        "order": 162,
+        "order": 163,
         "step": 5,
         "text": "ui_clockTextShadowStrength",
         "type": "slider",
@@ -605,14 +607,14 @@
       "clockShowLunar": {
         "condition": "showClock.value == true",
         "index": 52,
-        "order": 149,
+        "order": 150,
         "text": "ui_clockShowLunar",
         "type": "bool",
         "value": true
       },
       "sectionClockDivider": {
         "index": 37,
-        "order": 174,
+        "order": 175,
         "style": "fade",
         "type": "divider"
       },
@@ -624,7 +626,7 @@
       },
       "sectionWeatherDivider": {
         "index": 39,
-        "order": 135,
+        "order": 136,
         "style": "fade",
         "type": "divider"
       },
@@ -799,7 +801,7 @@
       },
       "showClock": {
         "index": 12,
-        "order": 137,
+        "order": 138,
         "text": "ui_showClock",
         "type": "bool",
         "value": true
@@ -824,7 +826,7 @@
         "index": 71,
         "max": 200,
         "min": 50,
-        "order": 131,
+        "order": 132,
         "step": 5,
         "text": "ui_weatherCardSize",
         "type": "slider",
@@ -864,10 +866,18 @@
         "type": "combo",
         "value": "auto"
       },
+      "weatherShowFPS": {
+        "condition": "showWeather.value == true && weatherEffect.value == true",
+        "index": 75,
+        "order": 130,
+        "text": "ui_weatherShowFPS",
+        "type": "bool",
+        "value": false
+      },
       "weatherHideCard": {
         "condition": "showWeather.value == true",
         "index": 74,
-        "order": 130,
+        "order": 131,
         "text": "ui_weatherHideCard",
         "type": "bool",
         "value": false
@@ -1057,7 +1067,7 @@
       "clockShowCountdown": {
         "condition": "showClock.value == true",
         "index": 53,
-        "order": 150,
+        "order": 151,
         "text": "ui_clockShowCountdown",
         "type": "bool",
         "value": false
@@ -1065,7 +1075,7 @@
       "clockCountdownName": {
         "condition": "showClock.value == true && clockShowCountdown.value == true && clockCountdownMode.value == 'custom'",
         "index": 54,
-        "order": 153,
+        "order": 154,
         "text": "ui_clockCountdownName",
         "type": "textinput",
         "value": "元旦"
@@ -1073,7 +1083,7 @@
       "clockCountdownDate": {
         "condition": "showClock.value == true && clockShowCountdown.value == true && clockCountdownMode.value == 'custom'",
         "index": 55,
-        "order": 154,
+        "order": 155,
         "text": "ui_clockCountdownDate",
         "type": "textinput",
         "value": "2027-01-01"
@@ -1081,7 +1091,7 @@
       "clockCountdownMode": {
         "condition": "showClock.value == true && clockShowCountdown.value == true",
         "index": 56,
-        "order": 151,
+        "order": 152,
         "text": "ui_clockCountdownMode",
         "type": "combo",
         "value": "festival",
@@ -1099,7 +1109,7 @@
       "clockCountdownFestival": {
         "condition": "showClock.value == true && clockShowCountdown.value == true && clockCountdownMode.value == 'festival'",
         "index": 57,
-        "order": 152,
+        "order": 153,
         "text": "ui_clockCountdownFestival",
         "type": "combo",
         "value": "auto",
@@ -1161,7 +1171,7 @@
       "clockDigitAnimation": {
         "condition": "showClock.value == true",
         "index": 58,
-        "order": 172,
+        "order": 173,
         "text": "ui_clockDigitAnimation",
         "type": "bool",
         "value": false
@@ -1174,7 +1184,7 @@
         "step": 1,
         "value": 0,
         "index": 59,
-        "order": 165,
+        "order": 166,
         "text": "ui_clockOffsetX"
       },
       "clockOffsetY": {
@@ -1185,13 +1195,13 @@
         "step": 1,
         "value": 0,
         "index": 60,
-        "order": 166,
+        "order": 167,
         "text": "ui_clockOffsetY"
       },
       "clockPeriodStyle": {
         "condition": "showClock.value == true && clockHourFormat.value == '12' && clockShowPeriod.value == true",
         "index": 61,
-        "order": 140,
+        "order": 141,
         "text": "ui_clockPeriodStyle",
         "type": "combo",
         "value": "upper",
@@ -1213,7 +1223,7 @@
       "clockFontWeight": {
         "condition": "showClock.value == true",
         "index": 62,
-        "order": 156,
+        "order": 157,
         "text": "ui_clockFontWeight",
         "type": "combo",
         "value": "regular",
@@ -1235,7 +1245,7 @@
       "clockExtraFontSize": {
         "condition": "showClock.value == true",
         "index": 63,
-        "order": 163,
+        "order": 164,
         "text": "ui_clockExtraFontSize",
         "type": "slider",
         "value": 100,
@@ -1246,7 +1256,7 @@
       "clockExtraOpacity": {
         "condition": "showClock.value == true",
         "index": 64,
-        "order": 164,
+        "order": 165,
         "text": "ui_clockExtraOpacity",
         "type": "slider",
         "value": 100,
@@ -1257,7 +1267,7 @@
       "clockNightDim": {
         "condition": "showClock.value == true",
         "index": 65,
-        "order": 168,
+        "order": 169,
         "text": "ui_clockNightDim",
         "type": "bool",
         "value": false
@@ -1265,7 +1275,7 @@
       "clockNightDimStart": {
         "condition": "showClock.value == true && clockNightDim.value == true",
         "index": 66,
-        "order": 169,
+        "order": 170,
         "text": "ui_clockNightDimStart",
         "type": "textinput",
         "value": "23:00"
@@ -1273,7 +1283,7 @@
       "clockNightDimEnd": {
         "condition": "showClock.value == true && clockNightDim.value == true",
         "index": 67,
-        "order": 170,
+        "order": 171,
         "text": "ui_clockNightDimEnd",
         "type": "textinput",
         "value": "07:00"
@@ -1281,7 +1291,7 @@
       "clockNightDimOpacity": {
         "condition": "showClock.value == true && clockNightDim.value == true",
         "index": 68,
-        "order": 171,
+        "order": 172,
         "text": "ui_clockNightDimOpacity",
         "type": "slider",
         "value": 40,
@@ -1292,7 +1302,7 @@
       "clockHourlyEffect": {
         "condition": "showClock.value == true",
         "index": 69,
-        "order": 173,
+        "order": 174,
         "text": "ui_clockHourlyEffect",
         "type": "bool",
         "value": true
@@ -1300,7 +1310,7 @@
       "clockAutoColor": {
         "condition": "showClock.value == true",
         "index": 70,
-        "order": 158,
+        "order": 159,
         "text": "ui_clockAutoColor",
         "type": "bool",
         "value": false

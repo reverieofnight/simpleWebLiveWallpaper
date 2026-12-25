@@ -28,6 +28,7 @@ const store = {
                 weatherHideCard:false,
                 weatherEffect:true,
                 weatherEffectType:'auto',
+                weatherShowFPS:false,
                 cityCode:'',
                 apiKey:'',
             },

@@ -12,7 +12,7 @@ import {
 } from './constants';
 
 // 雨、雪、雨夹雪粒子特效引擎
-export function createWeatherEffect({ getCanvas, getFpsLimit }) {
+export function createWeatherEffect({ getCanvas, getFpsLimit, onFps }) {
   const rainArr = [];
   const snowArr = [];
   let ctx = null;
@@ -22,6 +22,14 @@ export function createWeatherEffect({ getCanvas, getFpsLimit }) {
   let effectRaf = 0;
   let lastDrawTime = 0;
   let effectTime = 0;
+  let fpsFrameCount = 0;
+  let fpsWindowStart = 0;
+
+  function reportFps(fps) {
+    if (onFps) {
+      onFps(fps);
+    }
+  }
 
   function getContext() {
     if (ctx) {
@@ -145,6 +153,17 @@ export function createWeatherEffect({ getCanvas, getFpsLimit }) {
       return;
     }
     lastDrawTime = now;
+    // 按实际绘制帧统计每秒帧数
+    if (!fpsWindowStart) {
+      fpsWindowStart = now;
+    }
+    fpsFrameCount++;
+    if (now - fpsWindowStart >= 1000) {
+      const fps = Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart));
+      fpsFrameCount = 0;
+      fpsWindowStart = now;
+      reportFps(fps);
+    }
     const dt = Math.min(elapsed / 1000, 0.1);
     const canvas = getCanvas();
     if (!canvas) {
@@ -207,6 +226,9 @@ export function createWeatherEffect({ getCanvas, getFpsLimit }) {
     updateTargets(type, weatherText);
     syncParticles();
     lastDrawTime = 0;
+    fpsFrameCount = 0;
+    fpsWindowStart = 0;
+    reportFps(0);
     effectRaf = requestAnimationFrame(drawWeatherEffect);
   }
 
@@ -222,6 +244,9 @@ export function createWeatherEffect({ getCanvas, getFpsLimit }) {
     snowTarget = 0;
     lastDrawTime = 0;
     effectTime = 0;
+    fpsFrameCount = 0;
+    fpsWindowStart = 0;
+    reportFps(0);
     const canvas = getCanvas();
     if (ctx && canvas) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
