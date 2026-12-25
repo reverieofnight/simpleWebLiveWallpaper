@@ -21,6 +21,7 @@ import { onMounted,ref,computed } from 'vue';
 import { useStore } from "@/pinia";
 import emitter from '@/utils/mitt';
 import { CLOCK_DEFAULTS, CLOCK_PROPERTY_KEYS } from '@/modules/clock/constants';
+import { WEATHER_PROPERTY_KEYS } from '@/modules/weather/constants';
 
 const backgroundModuleRef = ref();
 const clockModuleRef = ref();
@@ -124,10 +125,12 @@ onMounted(() => {
             weatherModuleRef.value.destroy();
           }
         }
-        //天气卡片大小
-        if(properties.weatherCardSize){
-          store.weatherSet.weatherCardSize = properties.weatherCardSize.value;
-        }
+        //其余天气属性与 store 字段同名，统一映射
+        WEATHER_PROPERTY_KEYS.forEach((key) => {
+          if(properties[key]){
+            store.weatherSet[key] = properties[key].value;
+          }
+        });
         //城市编码
         if(properties.cityCode){
           let cityCode = properties.cityCode.value;

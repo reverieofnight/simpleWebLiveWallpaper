@@ -1,6 +1,6 @@
 <template>
   <div class="weather-layer" :style="{'--weather-scale': weatherCardScale}">
-    <div class="weather-widget" :style="{opacity:lives.adcode ? 1 : 0}">
+    <div class="weather-widget" v-show="!hideWeatherCard" :style="{opacity:lives.adcode ? 1 : 0}">
       <div class="top">
         <div class="weather">
           <svg-icon :name="lives.weather ? weatherToIcon(lives.weather):''" width="50" height="50"></svg-icon>
@@ -22,7 +22,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, reactive, ref, computed } from 'vue';
+import { onMounted, onUnmounted, reactive, ref, computed, watch } from 'vue';
 import { weatherToIcon, weatherMerge } from './weatherToIcon';
 import { useStore } from '@/pinia';
 import emitter from '@/utils/mitt';
@@ -38,6 +38,7 @@ import {
   WEATHER_MESSAGE_UPDATED,
   WEATHER_MESSAGE_CACHE,
   WEATHER_MESSAGE_FAILED,
+  WEATHER_EFFECT_TYPES,
 } from './constants';
 import { createWeatherService } from './weatherService';
 import { createWeatherEffect } from './effect';
@@ -51,6 +52,8 @@ const weatherCardScale = computed(() => {
   const value = typeof raw === 'number' ? raw : WEATHER_CARD_SIZE_DEFAULT;
   return Math.min(WEATHER_CARD_SIZE_MAX, Math.max(WEATHER_CARD_SIZE_MIN, value)) / 100;
 });
+//是否隐藏天气卡片
+const hideWeatherCard = computed(() => store.weatherSet.weatherHideCard === true);
 
 const lives = reactive({ ...WEATHER_DEFAULTS });
 const message = reactive({
@@ -132,28 +135,53 @@ function getWeather() {
   weatherService.fetchWeather();
 }
 
+//根据特效选项与当前天气解析特效类型
+function resolveEffectType() {
+  const option = store.weatherSet.weatherEffectType;
+  if (WEATHER_EFFECT_TYPES.includes(option)) {
+    return option;
+  }
+  if (!lives.weather) {
+    return '';
+  }
+  const weather = weatherMerge(lives.weather);
+  if (weather === '雨') {
+    return 'rain';
+  }
+  if (weather === '雪') {
+    return 'snow';
+  }
+  if (weather === '雨夹雪') {
+    return 'sleet';
+  }
+  return '';
+}
+
+//按开关与选项启动或停止天气特效
+function applyWeatherEffect() {
+  if (!store.weatherSet.showWeather || store.weatherSet.weatherEffect === false) {
+    weatherEffect.stop();
+    return;
+  }
+  const type = resolveEffectType();
+  if (!type) {
+    weatherEffect.stop();
+    return;
+  }
+  weatherEffect.start(type, lives.weather);
+}
+
 //设置天气并且判断是否开启特效
 function setWeatherData(data, source = 'network') {
   Object.assign(lives, WEATHER_DEFAULTS, data);
   showMessage(source === 'cache' ? WEATHER_MESSAGE_CACHE : WEATHER_MESSAGE_UPDATED);
-  if (!lives.weather) {
-    weatherEffect.stop();
-    return;
-  }
-  const weather = weatherMerge(lives.weather);
-  if (weather === '雨') {
-    //开启下雨效果
-    weatherEffect.start('rain', lives.weather);
-  } else if (weather === '雪') {
-    //开启下雪效果
-    weatherEffect.start('snow', lives.weather);
-  } else if (weather === '雨夹雪') {
-    //雨夹雪同时飘雨和雪
-    weatherEffect.start('sleet', lives.weather);
-  } else {
-    weatherEffect.stop();
-  }
+  applyWeatherEffect();
 }
+
+watch(
+  () => [store.weatherSet.weatherEffect, store.weatherSet.weatherEffectType],
+  () => applyWeatherEffect()
+);
 
 //显示天气提示
 function showMessage(text = WEATHER_MESSAGE_UPDATED) {

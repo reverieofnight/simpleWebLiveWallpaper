@@ -11,6 +11,16 @@ export const WEATHER_CARD_SIZE_MIN = 50;
 export const WEATHER_CARD_SIZE_MAX = 200;
 export const WEATHER_CARD_SIZE_DEFAULT = 100;
 
+// 无需特殊处理的天气属性，直接映射到 store.weatherSet 同名字段
+export const WEATHER_PROPERTY_KEYS = [
+  'weatherCardSize',
+  'weatherHideCard',
+  'weatherEffect',
+  'weatherEffectType',
+];
+export const WEATHER_EFFECT_TYPE_AUTO = 'auto';
+export const WEATHER_EFFECT_TYPES = ['rain', 'snow', 'sleet'];
+
 export const AMAP_WEATHER_URL = 'https://restapi.amap.com/v3/weather/weatherInfo';
 export const AMAP_IP_URL = 'https://restapi.amap.com/v3/ip';
 
