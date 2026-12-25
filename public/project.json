@@ -1,931 +1,1254 @@
 {
-	"contentrating" : "Everyone",
-	"description" : "简洁美观的网页动态壁纸，支持图片/幻灯片/视频背景、时钟天气与 WebGL 音频可视化。",
-	"file" : "index.html",
-	"general" : 
-	{
-		"localization" : 
-		{
-			"en-us" : 
-			{
-				"ui_apiKey" : "api Key",
-				"ui_audioVisualizer" : "audio Visualizer",
-				"ui_backgroundType" : "background Type",
-				"ui_focusAnimation" : "focus",
-				"ui_cityCode" : "city Code",
-				"ui_clockDateFormat" : "date Language",
-				"ui_clockDateFormat_en" : "English",
-				"ui_clockDateFormat_zh" : "Chinese",
-				"ui_clockFont" : "clock Font",
-				"ui_clockFont_digital" : "digital",
-				"ui_clockFont_sans" : "sans-serif",
-				"ui_clockFont_serif" : "serif",
-				"ui_clockFont_mono" : "monospace",
-				"ui_clockFontSize" : "clock Font Size",
-				"ui_clockHourFormat" : "hour Format",
-				"ui_clockOpacity" : "clock Opacity",
-				"ui_clockHourFormat_12" : "12-hour",
-				"ui_clockHourFormat_24" : "24-hour",
-				"ui_clockShowSeconds" : "show Seconds",
-				"ui_clockShowDate" : "show Date",
-				"ui_clockShowYear" : "show Year",
-				"ui_clockShowWeekday" : "show Weekday",
-				"ui_clockDateStyle" : "date Style",
-				"ui_clockDateStyle_text" : "text",
-				"ui_clockDateStyle_full" : "full",
-				"ui_clockDateStyle_numeric" : "numeric",
-				"ui_clockDateStyle_monthDay" : "month/day",
-				"ui_clockColonStyle" : "colon Style",
-				"ui_clockColonStyle_blink" : "blink",
-				"ui_clockColonStyle_steady" : "steady",
-				"ui_clockColonStyle_slow" : "slow blink",
-				"ui_clockShowPeriod" : "show AM/PM",
-				"ui_clockPadZero" : "pad Hour",
-				"ui_circleFillEffect" : "center spectrum style",
-				"ui_circleFillEffect_none" : "line",
-				"ui_circleFillEffect_semiTransparent" : "semi-transparent",
-				"ui_circleFillEffect_frosted" : "frosted glass",
-				"ui_barFillEffect" : "bottom spectrum style",
-				"ui_barFillEffect_none" : "line",
-				"ui_barFillEffect_semiTransparent" : "semi-transparent",
-				"ui_barFillEffect_frosted" : "frosted glass",
-				"ui_barSemiOpacity" : "bottom spectrum opacity",
-				"ui_circleSemiOpacity" : "center spectrum opacity",
-				"ui_barShadow" : "bottom spectrum shadow",
-				"ui_circleShadow" : "center spectrum shadow",
-				"ui_enableBar" : "enable Bottom Spectrum",
-				"ui_bottomStyle" : "bottom spectrum type",
-				"ui_bottomStyle_bar" : "bar",
-				"ui_bottomStyle_soundWave" : "sound wave",
-				"ui_bottomStyle_wave" : "wave surfing",
-				"ui_enableCircle" : "enable Center Spectrum",
-				"ui_fadeAnimation" : "fade",
-				"ui_fileDirectory" : "file Directory",
-				"ui_filePath" : "file Path",
-				"ui_picDuration" : "duration(min)",
-				"ui_randomAnimation" : "random",
-				"ui_sectionBackground" : "Background Settings",
-				"ui_sectionClock" : "Clock Settings",
-				"ui_sectionWeather" : "Weather Settings",
-				"ui_sectionVisualizer" : "Audio Visualizer",
-				"ui_showBackground" : "show Background",
-				"ui_showClock" : "show Clock",
-				"ui_showFPS" : "show FPS",
-				"ui_showWeather" : "show Weather",
-				"ui_slide" : "slide",
-				"ui_slideLeftAnimation" : "slideLeft",
-				"ui_slideUpAnimation" : "slideUp",
-				"ui_coverAnimation" : "cover",
-				"ui_wipeAnimation" : "wipe",
-				"ui_static" : "static",
-				"ui_switchAnimation" : "switchAnimation",
-				"ui_video" : "video",
-				"ui_zoomOutAnimation" : "zoom out",
-				"ui_videoFilePath" : "video Path",
-				"ui_videoVolume" : "video Volume",
-				"ui_wallpaperSource" : "wallpaper Source",
-				"ui_local" : "local",
-				"ui_online" : "online",
-				"ui_onlineCategory" : "online Category",
-				"ui_onlineCategory_random" : "random",
-				"ui_onlineCategory_nature" : "nature",
-				"ui_onlineCategory_anime" : "anime",
-				"ui_onlineCategory_game" : "game",
-				"ui_onlineCategory_animal" : "animal",
-				"ui_onlineCategory_city" : "city",
-				"ui_onlineCategory_abstract" : "abstract",
-				"ui_onlineCategory_space" : "space",
-				"ui_onlineCategory_car" : "car",
-				"ui_onlineCategory_girl" : "girl",
-				"ui_onlineCategory_sport" : "sport",
-				"ui_onlineCategory_custom" : "custom search",
-				"ui_onlineKeyword" : "search Keyword",
-				"ui_onlineResolution" : "wallpaper Size",
-				"ui_onlineResolution_720p" : "1280×720",
-				"ui_onlineResolution_768p" : "1366×768",
-				"ui_onlineResolution_900p" : "1600×900",
-				"ui_onlineResolution_1080p" : "1920×1080",
-				"ui_onlineResolution_1440p" : "2560×1440",
-				"ui_onlineResolution_4k" : "3840×2160"
-			},
-			"zh-chs" : 
-			{
-				"ui_apiKey" : "天气查询Key(高德)",
-				"ui_audioVisualizer" : "音频可视化",
-				"ui_backgroundType" : "背景类型",
-				"ui_focusAnimation" : "对焦",
-				"ui_cityCode" : "城市编码",
-				"ui_clockDateFormat" : "日期语言",
-				"ui_clockDateFormat_en" : "英文",
-				"ui_clockDateFormat_zh" : "中文",
-				"ui_clockFont" : "时钟字体",
-				"ui_clockFont_digital" : "数码",
-				"ui_clockFont_sans" : "黑体",
-				"ui_clockFont_serif" : "宋体",
-				"ui_clockFont_mono" : "等宽",
-				"ui_clockFontSize" : "时钟字号",
-				"ui_clockHourFormat" : "小时制",
-				"ui_clockOpacity" : "时钟透明度",
-				"ui_clockHourFormat_12" : "12小时制",
-				"ui_clockHourFormat_24" : "24小时制",
-				"ui_clockShowSeconds" : "显示秒",
-				"ui_clockShowDate" : "显示日期",
-				"ui_clockShowYear" : "显示年份",
-				"ui_clockShowWeekday" : "显示星期",
-				"ui_clockDateStyle" : "日期样式",
-				"ui_clockDateStyle_text" : "文字日期",
-				"ui_clockDateStyle_full" : "完整日期",
-				"ui_clockDateStyle_numeric" : "数字日期",
-				"ui_clockDateStyle_monthDay" : "月日数字",
-				"ui_clockColonStyle" : "冒号样式",
-				"ui_clockColonStyle_blink" : "闪烁",
-				"ui_clockColonStyle_steady" : "常亮",
-				"ui_clockColonStyle_slow" : "慢闪",
-				"ui_clockShowPeriod" : "显示 AM/PM",
-				"ui_clockPadZero" : "小时补零",
-				"ui_circleFillEffect" : "中心频谱样式",
-				"ui_circleFillEffect_none" : "线条",
-				"ui_circleFillEffect_semiTransparent" : "半透明",
-				"ui_circleFillEffect_frosted" : "毛玻璃",
-				"ui_barFillEffect" : "底部频谱样式",
-				"ui_barFillEffect_none" : "线条",
-				"ui_barFillEffect_semiTransparent" : "半透明",
-				"ui_barFillEffect_frosted" : "毛玻璃",
-				"ui_barSemiOpacity" : "底部频谱透明度",
-				"ui_circleSemiOpacity" : "中心频谱透明度",
-				"ui_barShadow" : "底部频谱阴影",
-				"ui_circleShadow" : "中心频谱阴影",
-				"ui_enableBar" : "开启底部频谱",
-				"ui_bottomStyle" : "底部频谱类型",
-				"ui_bottomStyle_bar" : "条形",
-				"ui_bottomStyle_soundWave" : "音浪",
-				"ui_bottomStyle_wave" : "音浪冲浪",
-				"ui_enableCircle" : "开启中心频谱",
-				"ui_fadeAnimation" : "渐入",
-				"ui_fileDirectory" : "文件夹路径",
-				"ui_filePath" : "文件路径",
-				"ui_picDuration" : "持续时间(分钟)",
-				"ui_randomAnimation" : "随机",
-				"ui_sectionBackground" : "背景设置",
-				"ui_sectionClock" : "时钟设置",
-				"ui_sectionWeather" : "天气设置",
-				"ui_sectionVisualizer" : "音频可视化",
-				"ui_showBackground" : "显示背景",
-				"ui_showClock" : "显示时钟",
-				"ui_showFPS" : "显示FPS",
-				"ui_showWeather" : "显示天气",
-				"ui_slide" : "图片幻灯片",
-				"ui_slideLeftAnimation" : "向左滑动",
-				"ui_slideUpAnimation" : "上滑",
-				"ui_coverAnimation" : "覆盖",
-				"ui_wipeAnimation" : "圆形展开",
-				"ui_static" : "静态背景",
-				"ui_switchAnimation" : "切换动画效果",
-				"ui_video" : "视频",
-				"ui_zoomOutAnimation" : "缩放淡出",
-				"ui_videoFilePath" : "视频路径",
-				"ui_videoVolume" : "视频音量",
-				"ui_wallpaperSource" : "壁纸来源",
-				"ui_local" : "本地",
-				"ui_online" : "在线",
-				"ui_onlineCategory" : "在线壁纸分类",
-				"ui_onlineCategory_random" : "综合随机",
-				"ui_onlineCategory_nature" : "风景",
-				"ui_onlineCategory_anime" : "动漫",
-				"ui_onlineCategory_game" : "游戏",
-				"ui_onlineCategory_animal" : "动物",
-				"ui_onlineCategory_city" : "城市",
-				"ui_onlineCategory_abstract" : "抽象",
-				"ui_onlineCategory_space" : "宇宙",
-				"ui_onlineCategory_car" : "汽车",
-				"ui_onlineCategory_girl" : "美女",
-				"ui_onlineCategory_sport" : "运动",
-				"ui_onlineCategory_custom" : "关键词搜索",
-				"ui_onlineKeyword" : "搜索关键词",
-				"ui_onlineResolution" : "壁纸尺寸",
-				"ui_onlineResolution_720p" : "1280×720",
-				"ui_onlineResolution_768p" : "1366×768",
-				"ui_onlineResolution_900p" : "1600×900",
-				"ui_onlineResolution_1080p" : "1920×1080",
-				"ui_onlineResolution_1440p" : "2560×1440",
-				"ui_onlineResolution_4k" : "3840×2160"
-			}
-		},
-		"properties" : 
-		{
-			"apiKey" : 
-			{
-				"condition" : "showWeather.value == true",
-				"index" : 15,
-				"order" : 133,
-				"text" : "ui_apiKey",
-				"type" : "textinput",
-				"value" : ""
-			},
-			"apihelp" : 
-			{
-				"condition" : "showWeather.value == true",
-				"index" : 16,
-				"order" : 134,
-				"text" : "<a href='https://steamcommunity.com/sharedfiles/filedetails/?id=3277017252' >没有apiKey?点击这里查看帮助</a>"
-			},
-			"audioVisualizer" : 
-			{
-				"index" : 17,
-				"order" : 137,
-				"text" : "ui_audioVisualizer",
-				"type" : "bool",
-				"value" : true
-			},
-			"backgroundType" : 
-			{
-				"condition" : "showBackground.value == true",
-				"index" : 1,
-				"options" : 
-				[
-					{
-						"label" : "ui_static",
-						"value" : "static"
-					},
-					{
-						"label" : "ui_slide",
-						"value" : "slide"
-					},
-					{
-						"label" : "ui_video",
-						"value" : "video"
-					}
-				],
-				"order" : 102,
-				"text" : "ui_backgroundType",
-				"type" : "combo",
-				"value" : "static"
-			},
-			"cityCode" : 
-			{
-				"condition" : "showWeather.value == true",
-				"index" : 14,
-				"order" : 132,
-				"text" : "ui_cityCode",
-				"type" : "textinput",
-				"value" : "110000"
-			},
-			"clockHourFormat" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 28,
-				"options" : 
-				[
-					{
-						"label" : "ui_clockHourFormat_24",
-						"value" : "24"
-					},
-					{
-						"label" : "ui_clockHourFormat_12",
-						"value" : "12"
-					}
-				],
-				"order" : 116,
-				"text" : "ui_clockHourFormat",
-				"type" : "combo",
-				"value" : "24"
-			},
-			"clockShowSeconds" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 29,
-				"order" : 117,
-				"text" : "ui_clockShowSeconds",
-				"type" : "bool",
-				"value" : true
-			},
-			"clockDateFormat" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 30,
-				"options" : 
-				[
-					{
-						"label" : "ui_clockDateFormat_en",
-						"value" : "en"
-					},
-					{
-						"label" : "ui_clockDateFormat_zh",
-						"value" : "zh"
-					}
-				],
-				"order" : 118,
-				"text" : "ui_clockDateFormat",
-				"type" : "combo",
-				"value" : "en"
-			},
-			"clockOpacity" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 31,
-				"max" : 100,
-				"min" : 0,
-				"order" : 119,
-				"step" : 1,
-				"text" : "ui_clockOpacity",
-				"type" : "slider",
-				"value" : 100
-			},
-			"clockFont" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 32,
-				"options" : 
-				[
-					{
-						"label" : "ui_clockFont_digital",
-						"value" : "digital"
-					},
-					{
-						"label" : "ui_clockFont_sans",
-						"value" : "sans"
-					},
-					{
-						"label" : "ui_clockFont_serif",
-						"value" : "serif"
-					},
-					{
-						"label" : "ui_clockFont_mono",
-						"value" : "mono"
-					}
-				],
-				"order" : 120,
-				"text" : "ui_clockFont",
-				"type" : "combo",
-				"value" : "digital"
-			},
-			"clockFontSize" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 33,
-				"max" : 200,
-				"min" : 50,
-				"order" : 121,
-				"step" : 5,
-				"text" : "ui_clockFontSize",
-				"type" : "slider",
-				"value" : 100
-			},
-			"sectionBackgroundTitle" : 
-			{
-				"index" : 34,
-				"order" : 100,
-				"text" : "ui_sectionBackground",
-				"type" : "title"
-			},
-			"sectionBackgroundDivider" : 
-			{
-				"index" : 35,
-				"order" : 113,
-				"style" : "fade",
-				"type" : "divider"
-			},
-			"sectionClockTitle" : 
-			{
-				"index" : 36,
-				"order" : 114,
-				"text" : "ui_sectionClock",
-				"type" : "title"
-			},
-			"clockShowDate" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 41,
-				"order" : 122,
-				"text" : "ui_clockShowDate",
-				"type" : "bool",
-				"value" : true
-			},
-			"clockShowYear" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 42,
-				"order" : 123,
-				"text" : "ui_clockShowYear",
-				"type" : "bool",
-				"value" : true
-			},
-			"clockShowWeekday" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 43,
-				"order" : 124,
-				"text" : "ui_clockShowWeekday",
-				"type" : "bool",
-				"value" : true
-			},
-			"clockDateStyle" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 44,
-				"options" : 
-				[
-					{
-						"label" : "ui_clockDateStyle_text",
-						"value" : "text"
-					},
-					{
-						"label" : "ui_clockDateStyle_full",
-						"value" : "full"
-					},
-					{
-						"label" : "ui_clockDateStyle_numeric",
-						"value" : "numeric"
-					},
-					{
-						"label" : "ui_clockDateStyle_monthDay",
-						"value" : "monthDay"
-					}
-				],
-				"order" : 125,
-				"text" : "ui_clockDateStyle",
-				"type" : "combo",
-				"value" : "text"
-			},
-			"clockColonStyle" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 45,
-				"options" : 
-				[
-					{
-						"label" : "ui_clockColonStyle_blink",
-						"value" : "blink"
-					},
-					{
-						"label" : "ui_clockColonStyle_steady",
-						"value" : "steady"
-					},
-					{
-						"label" : "ui_clockColonStyle_slow",
-						"value" : "slow"
-					}
-				],
-				"order" : 126,
-				"text" : "ui_clockColonStyle",
-				"type" : "combo",
-				"value" : "blink"
-			},
-			"clockShowPeriod" : 
-			{
-				"condition" : "showClock.value == true && clockHourFormat.value == \"12\"",
-				"index" : 46,
-				"order" : 127,
-				"text" : "ui_clockShowPeriod",
-				"type" : "bool",
-				"value" : true
-			},
-			"clockPadZero" : 
-			{
-				"condition" : "showClock.value == true",
-				"index" : 47,
-				"order" : 128,
-				"text" : "ui_clockPadZero",
-				"type" : "bool",
-				"value" : true
-			},
-			"sectionClockDivider" : 
-			{
-				"index" : 37,
-				"order" : 129,
-				"style" : "fade",
-				"type" : "divider"
-			},
-			"sectionWeatherTitle" : 
-			{
-				"index" : 38,
-				"order" : 130,
-				"text" : "ui_sectionWeather",
-				"type" : "title"
-			},
-			"sectionWeatherDivider" : 
-			{
-				"index" : 39,
-				"order" : 135,
-				"style" : "fade",
-				"type" : "divider"
-			},
-			"sectionVisualizerTitle" : 
-			{
-				"index" : 40,
-				"order" : 136,
-				"text" : "ui_sectionVisualizer",
-				"type" : "title"
-			},
-			"enableBar" : 
-			{
-				"condition" : "audioVisualizer.value == true",
-				"index" : 19,
-				"order" : 142,
-				"text" : "ui_enableBar",
-				"type" : "bool",
-				"value" : true
-			},
-			"bottomStyle" :
-			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true",
-				"index" : 27,
-				"options" :
-				[
-					{
-						"label" : "ui_bottomStyle_bar",
-						"value" : "bar"
-					},
-					{
-						"label" : "ui_bottomStyle_soundWave",
-						"value" : "soundWave"
-					},
-					{
-						"label" : "ui_bottomStyle_wave",
-						"value" : "wave"
-					}
-				],
-				"order" : 143,
-				"text" : "ui_bottomStyle",
-				"type" : "combo",
-				"value" : "bar"
-			},
-			"enableCircle" : 
-			{
-				"condition" : "audioVisualizer.value == true",
-				"index" : 18,
-				"order" : 138,
-				"text" : "ui_enableCircle",
-				"type" : "bool",
-				"value" : true
-			},
-			"barFillEffect" :
-			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true",
-				"index" : 20,
-				"options" :
-				[
-					{
-						"label" : "ui_barFillEffect_none",
-						"value" : "none"
-					},
-					{
-						"label" : "ui_barFillEffect_semiTransparent",
-						"value" : "semiTransparent"
-					},
-					{
-						"label" : "ui_barFillEffect_frosted",
-						"value" : "frosted"
-					}
-				],
-				"order" : 144,
-				"text" : "ui_barFillEffect",
-				"type" : "combo",
-				"value" : "frosted"
-			},
-			"barSemiOpacity" :
-			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value == \"semiTransparent\"",
-				"index" : 22,
-				"max" : 100,
-				"min" : 0,
-				"order" : 145,
-				"step" : 1,
-				"text" : "ui_barSemiOpacity",
-				"type" : "slider",
-				"value" : 40
-			},
-			"barShadow" :
-			{
-				"condition" : "audioVisualizer.value == true && enableBar.value == true",
-				"index" : 26,
-				"order" : 146,
-				"text" : "ui_barShadow",
-				"type" : "bool",
-				"value" : true
-			},
-			"circleFillEffect" :
-			{
-				"condition" : "audioVisualizer.value == true && enableCircle.value == true",
-				"index" : 21,
-				"options" :
-				[
-					{
-						"label" : "ui_circleFillEffect_none",
-						"value" : "none"
-					},
-					{
-						"label" : "ui_circleFillEffect_semiTransparent",
-						"value" : "semiTransparent"
-					},
-					{
-						"label" : "ui_circleFillEffect_frosted",
-						"value" : "frosted"
-					}
-				],
-				"order" : 139,
-				"text" : "ui_circleFillEffect",
-				"type" : "combo",
-				"value" : "none"
-			},
-			"circleSemiOpacity" :
-			{
-				"condition" : "audioVisualizer.value == true && enableCircle.value == true && circleFillEffect.value == \"semiTransparent\"",
-				"index" : 23,
-				"max" : 100,
-				"min" : 0,
-				"order" : 140,
-				"step" : 1,
-				"text" : "ui_circleSemiOpacity",
-				"type" : "slider",
-				"value" : 20
-			},
-			"circleShadow" :
-			{
-				"condition" : "audioVisualizer.value == true && enableCircle.value == true",
-				"index" : 25,
-				"order" : 141,
-				"text" : "ui_circleShadow",
-				"type" : "bool",
-				"value" : true
-			},
-			"fileDirectory" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"local\"",
-				"index" : 9,
-				"mode" : "ondemand",
-				"order" : 107,
-				"text" : "ui_fileDirectory",
-				"type" : "directory",
-				"value" : ""
-			},
-			"filePath" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"static\"",
-				"index" : 2,
-				"order" : 110,
-				"text" : "ui_filePath",
-				"type" : "file",
-				"value" : ""
-			},
-			"picDuration" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
-				"fraction" : true,
-				"index" : 10,
-				"max" : 60,
-				"min" : 0.1,
-				"order" : 108,
-				"precision" : 2,
-				"step" : 0.1,
-				"text" : "ui_picDuration",
-				"type" : "slider",
-				"value" : 15
-			},
-			"schemecolor" : 
-			{
-				"order" : 0,
-				"text" : "ui_browse_properties_scheme_color",
-				"type" : "color",
-				"value" : "0 0 0"
-			},
-			"showBackground" : 
-			{
-				"index" : 0,
-				"order" : 101,
-				"text" : "ui_showBackground",
-				"type" : "bool",
-				"value" : true
-			},
-			"showClock" : 
-			{
-				"index" : 12,
-				"order" : 115,
-				"text" : "ui_showClock",
-				"type" : "bool",
-				"value" : true
-			},
-			"showFPS" : 
-			{
-				"condition" : "audioVisualizer.value == true",
-				"index" : 24,
-				"order" : 147,
-				"text" : "ui_showFPS",
-				"type" : "bool",
-				"value" : false
-			},
-			"showWeather" : 
-			{
-				"index" : 13,
-				"order" : 131,
-				"text" : "ui_showWeather",
-				"type" : "bool",
-				"value" : true
-			},
-			"switchAnimation" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
-				"index" : 11,
-				"options" : 
-				[
-					{
-						"label" : "ui_fadeAnimation",
-						"value" : "fade"
-					},
-					{
-						"label" : "ui_slideLeftAnimation",
-						"value" : "slideLeft"
-					},
-					{
-						"label" : "ui_slideUpAnimation",
-						"value" : "slideUp"
-					},
-					{
-						"label" : "ui_coverAnimation",
-						"value" : "cover"
-					},
-					{
-						"label" : "ui_wipeAnimation",
-						"value" : "wipe"
-					},
-					{
-						"label" : "ui_zoomOutAnimation",
-						"value" : "zoomOut"
-					},
-					{
-						"label" : "ui_focusAnimation",
-						"value" : "focus"
-					},
-					{
-						"label" : "ui_randomAnimation",
-						"value" : "random"
-					}
-				],
-				"order" : 109,
-				"text" : "ui_switchAnimation",
-				"type" : "combo",
-				"value" : "random"
-			},
-			"videoFilePath" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"video\"",
-				"fileType" : "video",
-				"index" : 3,
-				"order" : 111,
-				"text" : "ui_videoFilePath",
-				"type" : "file",
-				"value" : ""
-			},
-			"videoVolume" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"video\"",
-				"fraction" : true,
-				"index" : 4,
-				"max" : 1,
-				"min" : 0,
-				"order" : 112,
-				"precision" : 3,
-				"step" : 0.01,
-				"text" : "ui_videoVolume",
-				"type" : "slider",
-				"value" : 0.5
-			},
-			"wallpaperSource" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\"",
-				"index" : 5,
-				"options" : 
-				[
-					{
-						"label" : "ui_local",
-						"value" : "local"
-					},
-					{
-						"label" : "ui_online",
-						"value" : "online"
-					}
-				],
-				"order" : 103,
-				"text" : "ui_wallpaperSource",
-				"type" : "combo",
-				"value" : "local"
-			},
-			"onlineCategory" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\"",
-				"index" : 6,
-				"options" : 
-				[
-					{
-						"label" : "ui_onlineCategory_random",
-						"value" : "random"
-					},
-					{
-						"label" : "ui_onlineCategory_nature",
-						"value" : "nature"
-					},
-					{
-						"label" : "ui_onlineCategory_anime",
-						"value" : "anime"
-					},
-					{
-						"label" : "ui_onlineCategory_game",
-						"value" : "game"
-					},
-					{
-						"label" : "ui_onlineCategory_animal",
-						"value" : "animal"
-					},
-					{
-						"label" : "ui_onlineCategory_city",
-						"value" : "city"
-					},
-					{
-						"label" : "ui_onlineCategory_abstract",
-						"value" : "abstract"
-					},
-					{
-						"label" : "ui_onlineCategory_space",
-						"value" : "space"
-					},
-					{
-						"label" : "ui_onlineCategory_car",
-						"value" : "car"
-					},
-					{
-						"label" : "ui_onlineCategory_girl",
-						"value" : "girl"
-					},
-					{
-						"label" : "ui_onlineCategory_sport",
-						"value" : "sport"
-					},
-					{
-						"label" : "ui_onlineCategory_custom",
-						"value" : "custom"
-					}
-				],
-				"order" : 104,
-				"text" : "ui_onlineCategory",
-				"type" : "combo",
-				"value" : "random"
-			},
-			"onlineResolution" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\"",
-				"index" : 7,
-				"options" : 
-				[
-					{
-						"label" : "ui_onlineResolution_720p",
-						"value" : "1280x720"
-					},
-					{
-						"label" : "ui_onlineResolution_768p",
-						"value" : "1366x768"
-					},
-					{
-						"label" : "ui_onlineResolution_900p",
-						"value" : "1600x900"
-					},
-					{
-						"label" : "ui_onlineResolution_1080p",
-						"value" : "1920x1080"
-					},
-					{
-						"label" : "ui_onlineResolution_1440p",
-						"value" : "2560x1440"
-					},
-					{
-						"label" : "ui_onlineResolution_4k",
-						"value" : "3840x2160"
-					}
-				],
-				"order" : 105,
-				"text" : "ui_onlineResolution",
-				"type" : "combo",
-				"value" : "2560x1440"
-			},
-			"onlineKeyword" : 
-			{
-				"condition" : "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\" && onlineCategory.value == \"custom\"",
-				"index" : 8,
-				"order" : 106,
-				"text" : "ui_onlineKeyword",
-				"type" : "textinput",
-				"value" : ""
-			}
-		},
-		"supportsaudioprocessing" : true
-	},
-	"preview" : "preview.jpg",
-	"ratingsex" : "none",
-	"ratingviolence" : "none",
-	"tags" : [ "Music" ],
-	"title" : "幻境",
-	"type" : "Web",
-	"version" : 60,
-	"visibility" : "public",
-	"workshopid" : "3277017252",
-	"workshopurl" : "steam://url/CommunityFilePage/3277017252"
+  "contentrating": "Everyone",
+  "description": "简洁美观的网页动态壁纸，支持图片/幻灯片/视频背景、时钟天气与 WebGL 音频可视化。",
+  "file": "index.html",
+  "general": {
+    "localization": {
+      "en-us": {
+        "ui_apiKey": "api Key",
+        "ui_audioVisualizer": "audio Visualizer",
+        "ui_backgroundType": "background Type",
+        "ui_focusAnimation": "focus",
+        "ui_cityCode": "city Code",
+        "ui_clockDateFormat": "date Language",
+        "ui_clockDateFormat_en": "English",
+        "ui_clockDateFormat_zh": "Chinese",
+        "ui_clockFont": "clock Font",
+        "ui_clockFont_digital": "digital",
+        "ui_clockFont_sans": "Microsoft YaHei",
+        "ui_clockFontSize": "clock Font Size",
+        "ui_clockHourFormat": "hour Format",
+        "ui_clockOpacity": "clock Opacity",
+        "ui_clockHourFormat_12": "12-hour",
+        "ui_clockHourFormat_24": "24-hour",
+        "ui_clockShowSeconds": "show Seconds",
+        "ui_clockShowDate": "show Date",
+        "ui_clockShowYear": "show Year",
+        "ui_clockShowWeekday": "show Weekday",
+        "ui_clockDateStyle": "date Style",
+        "ui_clockDateStyle_text": "text",
+        "ui_clockDateStyle_full": "full",
+        "ui_clockDateStyle_numeric": "numeric",
+        "ui_clockDateStyle_monthDay": "month/day",
+        "ui_clockShowLunar": "show Lunar Calendar",
+        "ui_clockColonStyle": "colon Style",
+        "ui_clockColonStyle_blink": "blink",
+        "ui_clockColonStyle_steady": "steady",
+        "ui_clockColonStyle_slow": "slow blink",
+        "ui_clockShowPeriod": "show AM/PM",
+        "ui_clockPadZero": "pad Hour",
+        "ui_clockAntiBurnIn": "anti-burn-in Shift",
+        "ui_clockColor": "clock Color",
+        "ui_clockTextShadow": "text Shadow",
+        "ui_clockTextShadowStrength": "shadow Strength",
+        "ui_circleFillEffect": "center spectrum style",
+        "ui_circleFillEffect_none": "line",
+        "ui_circleFillEffect_semiTransparent": "semi-transparent",
+        "ui_circleFillEffect_frosted": "frosted glass",
+        "ui_barFillEffect": "bottom spectrum style",
+        "ui_barFillEffect_none": "line",
+        "ui_barFillEffect_semiTransparent": "semi-transparent",
+        "ui_barFillEffect_frosted": "frosted glass",
+        "ui_barSemiOpacity": "bottom spectrum opacity",
+        "ui_circleSemiOpacity": "center spectrum opacity",
+        "ui_barShadow": "bottom spectrum shadow",
+        "ui_circleShadow": "center spectrum shadow",
+        "ui_enableBar": "enable Bottom Spectrum",
+        "ui_bottomStyle": "bottom spectrum type",
+        "ui_bottomStyle_bar": "bar",
+        "ui_bottomStyle_soundWave": "sound wave",
+        "ui_bottomStyle_wave": "wave surfing",
+        "ui_enableCircle": "enable Center Spectrum",
+        "ui_fadeAnimation": "fade",
+        "ui_fileDirectory": "file Directory",
+        "ui_filePath": "file Path",
+        "ui_picDuration": "duration(min)",
+        "ui_randomAnimation": "random",
+        "ui_sectionBackground": "Background Settings",
+        "ui_sectionClock": "Clock Settings",
+        "ui_sectionWeather": "Weather Settings",
+        "ui_sectionVisualizer": "Audio Visualizer",
+        "ui_showBackground": "show Background",
+        "ui_showClock": "show Clock",
+        "ui_showFPS": "show FPS",
+        "ui_showWeather": "show Weather",
+        "ui_slide": "slide",
+        "ui_slideLeftAnimation": "slideLeft",
+        "ui_slideUpAnimation": "slideUp",
+        "ui_coverAnimation": "cover",
+        "ui_wipeAnimation": "wipe",
+        "ui_static": "static",
+        "ui_switchAnimation": "switchAnimation",
+        "ui_video": "video",
+        "ui_zoomOutAnimation": "zoom out",
+        "ui_videoFilePath": "video Path",
+        "ui_videoVolume": "video Volume",
+        "ui_wallpaperSource": "wallpaper Source",
+        "ui_local": "local",
+        "ui_online": "online",
+        "ui_onlineCategory": "online Category",
+        "ui_onlineCategory_random": "random",
+        "ui_onlineCategory_nature": "nature",
+        "ui_onlineCategory_anime": "anime",
+        "ui_onlineCategory_game": "game",
+        "ui_onlineCategory_animal": "animal",
+        "ui_onlineCategory_city": "city",
+        "ui_onlineCategory_abstract": "abstract",
+        "ui_onlineCategory_space": "space",
+        "ui_onlineCategory_car": "car",
+        "ui_onlineCategory_girl": "girl",
+        "ui_onlineCategory_sport": "sport",
+        "ui_onlineCategory_custom": "custom search",
+        "ui_onlineKeyword": "search Keyword",
+        "ui_onlineResolution": "wallpaper Size",
+        "ui_onlineResolution_720p": "1280×720",
+        "ui_onlineResolution_768p": "1366×768",
+        "ui_onlineResolution_900p": "1600×900",
+        "ui_onlineResolution_1080p": "1920×1080",
+        "ui_onlineResolution_1440p": "2560×1440",
+        "ui_onlineResolution_4k": "3840×2160",
+        "ui_clockShowCountdown": "show Countdown",
+        "ui_clockCountdownName": "event Name",
+        "ui_clockCountdownDate": "target Date (YYYY-MM-DD)",
+        "ui_clockCountdownMode": "countdown Type",
+        "ui_clockCountdownMode_custom": "custom Date",
+        "ui_clockCountdownMode_festival": "festival",
+        "ui_clockCountdownFestival": "festival",
+        "ui_clockCountdownFestival_auto": "Auto (nearest festival)",
+        "ui_clockCountdownFestival_newYear": "New Year's Day",
+        "ui_clockCountdownFestival_springFestival": "Spring Festival",
+        "ui_clockCountdownFestival_lantern": "Lantern Festival",
+        "ui_clockCountdownFestival_qingming": "Qingming Festival",
+        "ui_clockCountdownFestival_laborDay": "Labor Day",
+        "ui_clockCountdownFestival_dragonBoat": "Dragon Boat Festival",
+        "ui_clockCountdownFestival_qixi": "Qixi Festival",
+        "ui_clockCountdownFestival_midAutumn": "Mid-Autumn Festival",
+        "ui_clockCountdownFestival_chongYang": "Double Ninth Festival",
+        "ui_clockCountdownFestival_laba": "Laba Festival",
+        "ui_clockCountdownFestival_newYearEve": "New Year's Eve",
+        "ui_clockCountdownFestival_nationalDay": "National Day",
+        "ui_clockDigitAnimation": "digit Transition",
+        "ui_clockFont_bahnschrift": "Bahnschrift",
+        "ui_clockFont_kaiti": "KaiTi",
+        "ui_clockFont_cascadiaMono": "Cascadia Mono",
+        "ui_clockOffsetX": "x Axis Position (%)",
+        "ui_clockOffsetY": "y Axis Position (%)",
+        "ui_clockPeriodStyle": "period Style",
+        "ui_clockPeriodStyle_upper": "uppercase AM/PM",
+        "ui_clockPeriodStyle_lower": "lowercase am/pm",
+        "ui_clockPeriodStyle_zh": "Chinese AM/PM",
+        "ui_clockFontWeight": "font Weight",
+        "ui_clockFontWeight_light": "Light",
+        "ui_clockFontWeight_regular": "Regular",
+        "ui_clockFontWeight_semibold": "SemiBold",
+        "ui_clockExtraFontSize": "info Font Size (%)",
+        "ui_clockExtraOpacity": "info Opacity (%)",
+        "ui_clockNightDim": "auto Dim at Night",
+        "ui_clockNightDimStart": "dim Start (HH:MM)",
+        "ui_clockNightDimEnd": "dim End (HH:MM)",
+        "ui_clockNightDimOpacity": "night Opacity (%)",
+        "ui_clockHourlyEffect": "hourly Pulse Effect",
+        "ui_clockAutoColor": "auto Color from Background"
+      },
+      "zh-chs": {
+        "ui_apiKey": "天气查询Key(高德)",
+        "ui_audioVisualizer": "音频可视化",
+        "ui_backgroundType": "背景类型",
+        "ui_focusAnimation": "对焦",
+        "ui_cityCode": "城市编码",
+        "ui_clockDateFormat": "日期语言",
+        "ui_clockDateFormat_en": "英文",
+        "ui_clockDateFormat_zh": "中文",
+        "ui_clockFont": "时钟字体",
+        "ui_clockFont_digital": "数码",
+        "ui_clockFont_sans": "微软雅黑",
+        "ui_clockFontSize": "时钟字号",
+        "ui_clockHourFormat": "小时制",
+        "ui_clockOpacity": "时钟透明度",
+        "ui_clockHourFormat_12": "12小时制",
+        "ui_clockHourFormat_24": "24小时制",
+        "ui_clockShowSeconds": "显示秒",
+        "ui_clockShowDate": "显示日期",
+        "ui_clockShowYear": "显示年份",
+        "ui_clockShowWeekday": "显示星期",
+        "ui_clockDateStyle": "日期样式",
+        "ui_clockDateStyle_text": "文字日期",
+        "ui_clockDateStyle_full": "完整日期",
+        "ui_clockDateStyle_numeric": "数字日期",
+        "ui_clockDateStyle_monthDay": "月日数字",
+        "ui_clockShowLunar": "显示农历",
+        "ui_clockColonStyle": "冒号样式",
+        "ui_clockColonStyle_blink": "闪烁",
+        "ui_clockColonStyle_steady": "常亮",
+        "ui_clockColonStyle_slow": "慢闪",
+        "ui_clockShowPeriod": "显示 AM/PM",
+        "ui_clockPadZero": "小时补零",
+        "ui_clockAntiBurnIn": "防烧屏微移",
+        "ui_clockColor": "时钟颜色",
+        "ui_clockTextShadow": "文字阴影",
+        "ui_clockTextShadowStrength": "阴影强度",
+        "ui_circleFillEffect": "中心频谱样式",
+        "ui_circleFillEffect_none": "线条",
+        "ui_circleFillEffect_semiTransparent": "半透明",
+        "ui_circleFillEffect_frosted": "毛玻璃",
+        "ui_barFillEffect": "底部频谱样式",
+        "ui_barFillEffect_none": "线条",
+        "ui_barFillEffect_semiTransparent": "半透明",
+        "ui_barFillEffect_frosted": "毛玻璃",
+        "ui_barSemiOpacity": "底部频谱透明度",
+        "ui_circleSemiOpacity": "中心频谱透明度",
+        "ui_barShadow": "底部频谱阴影",
+        "ui_circleShadow": "中心频谱阴影",
+        "ui_enableBar": "开启底部频谱",
+        "ui_bottomStyle": "底部频谱类型",
+        "ui_bottomStyle_bar": "条形",
+        "ui_bottomStyle_soundWave": "音浪",
+        "ui_bottomStyle_wave": "音浪冲浪",
+        "ui_enableCircle": "开启中心频谱",
+        "ui_fadeAnimation": "渐入",
+        "ui_fileDirectory": "文件夹路径",
+        "ui_filePath": "文件路径",
+        "ui_picDuration": "持续时间(分钟)",
+        "ui_randomAnimation": "随机",
+        "ui_sectionBackground": "背景设置",
+        "ui_sectionClock": "时钟设置",
+        "ui_sectionWeather": "天气设置",
+        "ui_sectionVisualizer": "音频可视化",
+        "ui_showBackground": "显示背景",
+        "ui_showClock": "显示时钟",
+        "ui_showFPS": "显示FPS",
+        "ui_showWeather": "显示天气",
+        "ui_slide": "图片幻灯片",
+        "ui_slideLeftAnimation": "向左滑动",
+        "ui_slideUpAnimation": "上滑",
+        "ui_coverAnimation": "覆盖",
+        "ui_wipeAnimation": "圆形展开",
+        "ui_static": "静态背景",
+        "ui_switchAnimation": "切换动画效果",
+        "ui_video": "视频",
+        "ui_zoomOutAnimation": "缩放淡出",
+        "ui_videoFilePath": "视频路径",
+        "ui_videoVolume": "视频音量",
+        "ui_wallpaperSource": "壁纸来源",
+        "ui_local": "本地",
+        "ui_online": "在线",
+        "ui_onlineCategory": "在线壁纸分类",
+        "ui_onlineCategory_random": "综合随机",
+        "ui_onlineCategory_nature": "风景",
+        "ui_onlineCategory_anime": "动漫",
+        "ui_onlineCategory_game": "游戏",
+        "ui_onlineCategory_animal": "动物",
+        "ui_onlineCategory_city": "城市",
+        "ui_onlineCategory_abstract": "抽象",
+        "ui_onlineCategory_space": "宇宙",
+        "ui_onlineCategory_car": "汽车",
+        "ui_onlineCategory_girl": "美女",
+        "ui_onlineCategory_sport": "运动",
+        "ui_onlineCategory_custom": "关键词搜索",
+        "ui_onlineKeyword": "搜索关键词",
+        "ui_onlineResolution": "壁纸尺寸",
+        "ui_onlineResolution_720p": "1280×720",
+        "ui_onlineResolution_768p": "1366×768",
+        "ui_onlineResolution_900p": "1600×900",
+        "ui_onlineResolution_1080p": "1920×1080",
+        "ui_onlineResolution_1440p": "2560×1440",
+        "ui_onlineResolution_4k": "3840×2160",
+        "ui_clockShowCountdown": "显示纪念日/倒计时",
+        "ui_clockCountdownName": "事件名称",
+        "ui_clockCountdownDate": "目标日期（YYYY-MM-DD）",
+        "ui_clockCountdownMode": "倒计时类型",
+        "ui_clockCountdownMode_custom": "自定义日期",
+        "ui_clockCountdownMode_festival": "节日",
+        "ui_clockCountdownFestival": "节日",
+        "ui_clockCountdownFestival_auto": "自动（最近节日）",
+        "ui_clockCountdownFestival_newYear": "元旦",
+        "ui_clockCountdownFestival_springFestival": "春节",
+        "ui_clockCountdownFestival_lantern": "元宵节",
+        "ui_clockCountdownFestival_qingming": "清明节",
+        "ui_clockCountdownFestival_laborDay": "劳动节",
+        "ui_clockCountdownFestival_dragonBoat": "端午节",
+        "ui_clockCountdownFestival_qixi": "七夕节",
+        "ui_clockCountdownFestival_midAutumn": "中秋节",
+        "ui_clockCountdownFestival_chongYang": "重阳节",
+        "ui_clockCountdownFestival_laba": "腊八节",
+        "ui_clockCountdownFestival_newYearEve": "除夕",
+        "ui_clockCountdownFestival_nationalDay": "国庆节",
+        "ui_clockDigitAnimation": "数字切换动效",
+        "ui_clockFont_bahnschrift": "Bahnschrift",
+        "ui_clockFont_kaiti": "楷体",
+        "ui_clockFont_cascadiaMono": "Cascadia Mono",
+        "ui_clockOffsetX": "X 轴位置（%）",
+        "ui_clockOffsetY": "Y 轴位置（%）",
+        "ui_clockPeriodStyle": "上下午样式",
+        "ui_clockPeriodStyle_upper": "大写 AM/PM",
+        "ui_clockPeriodStyle_lower": "小写 am/pm",
+        "ui_clockPeriodStyle_zh": "中文 上午/下午",
+        "ui_clockFontWeight": "字体粗细",
+        "ui_clockFontWeight_light": "细体",
+        "ui_clockFontWeight_regular": "常规",
+        "ui_clockFontWeight_semibold": "半粗",
+        "ui_clockExtraFontSize": "附加信息字号（%）",
+        "ui_clockExtraOpacity": "附加信息透明度（%）",
+        "ui_clockNightDim": "夜间自动调暗",
+        "ui_clockNightDimStart": "夜间开始（HH:MM）",
+        "ui_clockNightDimEnd": "夜间结束（HH:MM）",
+        "ui_clockNightDimOpacity": "夜间透明度（%）",
+        "ui_clockHourlyEffect": "整点提示动效",
+        "ui_clockAutoColor": "颜色自动匹配背景"
+      }
+    },
+    "properties": {
+      "apiKey": {
+        "condition": "showWeather.value == true",
+        "index": 15,
+        "order": 156,
+        "text": "ui_apiKey",
+        "type": "textinput",
+        "value": ""
+      },
+      "apihelp": {
+        "condition": "showWeather.value == true",
+        "index": 16,
+        "order": 157,
+        "text": "<a href='https://steamcommunity.com/sharedfiles/filedetails/?id=3277017252' >没有apiKey?点击这里查看帮助</a>"
+      },
+      "audioVisualizer": {
+        "index": 17,
+        "order": 160,
+        "text": "ui_audioVisualizer",
+        "type": "bool",
+        "value": true
+      },
+      "backgroundType": {
+        "condition": "showBackground.value == true",
+        "index": 1,
+        "options": [
+          {
+            "label": "ui_static",
+            "value": "static"
+          },
+          {
+            "label": "ui_slide",
+            "value": "slide"
+          },
+          {
+            "label": "ui_video",
+            "value": "video"
+          }
+        ],
+        "order": 102,
+        "text": "ui_backgroundType",
+        "type": "combo",
+        "value": "static"
+      },
+      "cityCode": {
+        "condition": "showWeather.value == true",
+        "index": 14,
+        "order": 155,
+        "text": "ui_cityCode",
+        "type": "textinput",
+        "value": "110000"
+      },
+      "clockHourFormat": {
+        "condition": "showClock.value == true",
+        "index": 28,
+        "options": [
+          {
+            "label": "ui_clockHourFormat_24",
+            "value": "24"
+          },
+          {
+            "label": "ui_clockHourFormat_12",
+            "value": "12"
+          }
+        ],
+        "order": 116,
+        "text": "ui_clockHourFormat",
+        "type": "combo",
+        "value": "24"
+      },
+      "clockShowSeconds": {
+        "condition": "showClock.value == true",
+        "index": 29,
+        "order": 120,
+        "text": "ui_clockShowSeconds",
+        "type": "bool",
+        "value": true
+      },
+      "clockDateFormat": {
+        "condition": "showClock.value == true",
+        "index": 30,
+        "options": [
+          {
+            "label": "ui_clockDateFormat_en",
+            "value": "en"
+          },
+          {
+            "label": "ui_clockDateFormat_zh",
+            "value": "zh"
+          }
+        ],
+        "order": 125,
+        "text": "ui_clockDateFormat",
+        "type": "combo",
+        "value": "zh"
+      },
+      "clockOpacity": {
+        "condition": "showClock.value == true",
+        "index": 31,
+        "max": 100,
+        "min": 0,
+        "order": 138,
+        "step": 1,
+        "text": "ui_clockOpacity",
+        "type": "slider",
+        "value": 100
+      },
+      "clockFont": {
+        "condition": "showClock.value == true",
+        "index": 32,
+        "options": [
+          {
+            "label": "ui_clockFont_bahnschrift",
+            "value": "bahnschrift"
+          },
+          {
+            "label": "ui_clockFont_digital",
+            "value": "digital"
+          },
+          {
+            "label": "ui_clockFont_sans",
+            "value": "sans"
+          },
+          {
+            "label": "ui_clockFont_kaiti",
+            "value": "kaiti"
+          },
+          {
+            "label": "ui_clockFont_cascadiaMono",
+            "value": "cascadiaMono"
+          }
+        ],
+        "order": 133,
+        "text": "ui_clockFont",
+        "type": "combo",
+        "value": "bahnschrift"
+      },
+      "clockFontSize": {
+        "condition": "showClock.value == true",
+        "index": 33,
+        "max": 200,
+        "min": 50,
+        "order": 135,
+        "step": 5,
+        "text": "ui_clockFontSize",
+        "type": "slider",
+        "value": 100
+      },
+      "sectionBackgroundTitle": {
+        "index": 34,
+        "order": 100,
+        "text": "ui_sectionBackground",
+        "type": "title"
+      },
+      "sectionBackgroundDivider": {
+        "index": 35,
+        "order": 113,
+        "style": "fade",
+        "type": "divider"
+      },
+      "sectionClockTitle": {
+        "index": 36,
+        "order": 114,
+        "text": "ui_sectionClock",
+        "type": "title"
+      },
+      "clockShowDate": {
+        "condition": "showClock.value == true",
+        "index": 41,
+        "order": 122,
+        "text": "ui_clockShowDate",
+        "type": "bool",
+        "value": true
+      },
+      "clockShowYear": {
+        "condition": "showClock.value == true",
+        "index": 42,
+        "order": 123,
+        "text": "ui_clockShowYear",
+        "type": "bool",
+        "value": false
+      },
+      "clockShowWeekday": {
+        "condition": "showClock.value == true",
+        "index": 43,
+        "order": 124,
+        "text": "ui_clockShowWeekday",
+        "type": "bool",
+        "value": true
+      },
+      "clockDateStyle": {
+        "condition": "showClock.value == true && clockShowDate.value == true",
+        "index": 44,
+        "options": [
+          {
+            "label": "ui_clockDateStyle_text",
+            "value": "text"
+          },
+          {
+            "label": "ui_clockDateStyle_full",
+            "value": "full"
+          },
+          {
+            "label": "ui_clockDateStyle_numeric",
+            "value": "numeric"
+          },
+          {
+            "label": "ui_clockDateStyle_monthDay",
+            "value": "monthDay"
+          }
+        ],
+        "order": 126,
+        "text": "ui_clockDateStyle",
+        "type": "combo",
+        "value": "text"
+      },
+      "clockColonStyle": {
+        "condition": "showClock.value == true",
+        "index": 45,
+        "options": [
+          {
+            "label": "ui_clockColonStyle_blink",
+            "value": "blink"
+          },
+          {
+            "label": "ui_clockColonStyle_steady",
+            "value": "steady"
+          },
+          {
+            "label": "ui_clockColonStyle_slow",
+            "value": "slow"
+          }
+        ],
+        "order": 121,
+        "text": "ui_clockColonStyle",
+        "type": "combo",
+        "value": "blink"
+      },
+      "clockShowPeriod": {
+        "condition": "showClock.value == true && clockHourFormat.value == \"12\"",
+        "index": 46,
+        "order": 117,
+        "text": "ui_clockShowPeriod",
+        "type": "bool",
+        "value": true
+      },
+      "clockPadZero": {
+        "condition": "showClock.value == true",
+        "index": 47,
+        "order": 119,
+        "text": "ui_clockPadZero",
+        "type": "bool",
+        "value": true
+      },
+      "clockAntiBurnIn": {
+        "condition": "showClock.value == true",
+        "index": 48,
+        "order": 145,
+        "text": "ui_clockAntiBurnIn",
+        "type": "bool",
+        "value": true
+      },
+      "clockColor": {
+        "condition": "showClock.value == true && clockAutoColor.value == false",
+        "index": 49,
+        "order": 137,
+        "text": "ui_clockColor",
+        "type": "color",
+        "value": "1 1 1"
+      },
+      "clockTextShadow": {
+        "condition": "showClock.value == true",
+        "index": 50,
+        "order": 139,
+        "text": "ui_clockTextShadow",
+        "type": "bool",
+        "value": true
+      },
+      "clockTextShadowStrength": {
+        "condition": "showClock.value == true && clockTextShadow.value == true",
+        "index": 51,
+        "max": 100,
+        "min": 0,
+        "order": 140,
+        "step": 5,
+        "text": "ui_clockTextShadowStrength",
+        "type": "slider",
+        "value": 50
+      },
+      "clockShowLunar": {
+        "condition": "showClock.value == true",
+        "index": 52,
+        "order": 127,
+        "text": "ui_clockShowLunar",
+        "type": "bool",
+        "value": true
+      },
+      "sectionClockDivider": {
+        "index": 37,
+        "order": 152,
+        "style": "fade",
+        "type": "divider"
+      },
+      "sectionWeatherTitle": {
+        "index": 38,
+        "order": 153,
+        "text": "ui_sectionWeather",
+        "type": "title"
+      },
+      "sectionWeatherDivider": {
+        "index": 39,
+        "order": 158,
+        "style": "fade",
+        "type": "divider"
+      },
+      "sectionVisualizerTitle": {
+        "index": 40,
+        "order": 159,
+        "text": "ui_sectionVisualizer",
+        "type": "title"
+      },
+      "enableBar": {
+        "condition": "audioVisualizer.value == true",
+        "index": 19,
+        "order": 165,
+        "text": "ui_enableBar",
+        "type": "bool",
+        "value": true
+      },
+      "bottomStyle": {
+        "condition": "audioVisualizer.value == true && enableBar.value == true",
+        "index": 27,
+        "options": [
+          {
+            "label": "ui_bottomStyle_bar",
+            "value": "bar"
+          },
+          {
+            "label": "ui_bottomStyle_soundWave",
+            "value": "soundWave"
+          },
+          {
+            "label": "ui_bottomStyle_wave",
+            "value": "wave"
+          }
+        ],
+        "order": 166,
+        "text": "ui_bottomStyle",
+        "type": "combo",
+        "value": "bar"
+      },
+      "enableCircle": {
+        "condition": "audioVisualizer.value == true",
+        "index": 18,
+        "order": 161,
+        "text": "ui_enableCircle",
+        "type": "bool",
+        "value": true
+      },
+      "barFillEffect": {
+        "condition": "audioVisualizer.value == true && enableBar.value == true",
+        "index": 20,
+        "options": [
+          {
+            "label": "ui_barFillEffect_none",
+            "value": "none"
+          },
+          {
+            "label": "ui_barFillEffect_semiTransparent",
+            "value": "semiTransparent"
+          },
+          {
+            "label": "ui_barFillEffect_frosted",
+            "value": "frosted"
+          }
+        ],
+        "order": 167,
+        "text": "ui_barFillEffect",
+        "type": "combo",
+        "value": "frosted"
+      },
+      "barSemiOpacity": {
+        "condition": "audioVisualizer.value == true && enableBar.value == true && barFillEffect.value == \"semiTransparent\"",
+        "index": 22,
+        "max": 100,
+        "min": 0,
+        "order": 168,
+        "step": 1,
+        "text": "ui_barSemiOpacity",
+        "type": "slider",
+        "value": 40
+      },
+      "barShadow": {
+        "condition": "audioVisualizer.value == true && enableBar.value == true",
+        "index": 26,
+        "order": 169,
+        "text": "ui_barShadow",
+        "type": "bool",
+        "value": true
+      },
+      "circleFillEffect": {
+        "condition": "audioVisualizer.value == true && enableCircle.value == true",
+        "index": 21,
+        "options": [
+          {
+            "label": "ui_circleFillEffect_none",
+            "value": "none"
+          },
+          {
+            "label": "ui_circleFillEffect_semiTransparent",
+            "value": "semiTransparent"
+          },
+          {
+            "label": "ui_circleFillEffect_frosted",
+            "value": "frosted"
+          }
+        ],
+        "order": 162,
+        "text": "ui_circleFillEffect",
+        "type": "combo",
+        "value": "none"
+      },
+      "circleSemiOpacity": {
+        "condition": "audioVisualizer.value == true && enableCircle.value == true && circleFillEffect.value == \"semiTransparent\"",
+        "index": 23,
+        "max": 100,
+        "min": 0,
+        "order": 163,
+        "step": 1,
+        "text": "ui_circleSemiOpacity",
+        "type": "slider",
+        "value": 20
+      },
+      "circleShadow": {
+        "condition": "audioVisualizer.value == true && enableCircle.value == true",
+        "index": 25,
+        "order": 164,
+        "text": "ui_circleShadow",
+        "type": "bool",
+        "value": true
+      },
+      "fileDirectory": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"local\"",
+        "index": 9,
+        "mode": "ondemand",
+        "order": 107,
+        "text": "ui_fileDirectory",
+        "type": "directory",
+        "value": ""
+      },
+      "filePath": {
+        "condition": "showBackground.value == true && backgroundType.value == \"static\"",
+        "index": 2,
+        "order": 110,
+        "text": "ui_filePath",
+        "type": "file",
+        "value": ""
+      },
+      "picDuration": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\"",
+        "fraction": true,
+        "index": 10,
+        "max": 60,
+        "min": 0.1,
+        "order": 108,
+        "precision": 2,
+        "step": 0.1,
+        "text": "ui_picDuration",
+        "type": "slider",
+        "value": 15
+      },
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0 0 0"
+      },
+      "showBackground": {
+        "index": 0,
+        "order": 101,
+        "text": "ui_showBackground",
+        "type": "bool",
+        "value": true
+      },
+      "showClock": {
+        "index": 12,
+        "order": 115,
+        "text": "ui_showClock",
+        "type": "bool",
+        "value": true
+      },
+      "showFPS": {
+        "condition": "audioVisualizer.value == true",
+        "index": 24,
+        "order": 170,
+        "text": "ui_showFPS",
+        "type": "bool",
+        "value": false
+      },
+      "showWeather": {
+        "index": 13,
+        "order": 154,
+        "text": "ui_showWeather",
+        "type": "bool",
+        "value": true
+      },
+      "switchAnimation": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\"",
+        "index": 11,
+        "options": [
+          {
+            "label": "ui_fadeAnimation",
+            "value": "fade"
+          },
+          {
+            "label": "ui_slideLeftAnimation",
+            "value": "slideLeft"
+          },
+          {
+            "label": "ui_slideUpAnimation",
+            "value": "slideUp"
+          },
+          {
+            "label": "ui_coverAnimation",
+            "value": "cover"
+          },
+          {
+            "label": "ui_wipeAnimation",
+            "value": "wipe"
+          },
+          {
+            "label": "ui_zoomOutAnimation",
+            "value": "zoomOut"
+          },
+          {
+            "label": "ui_focusAnimation",
+            "value": "focus"
+          },
+          {
+            "label": "ui_randomAnimation",
+            "value": "random"
+          }
+        ],
+        "order": 109,
+        "text": "ui_switchAnimation",
+        "type": "combo",
+        "value": "random"
+      },
+      "videoFilePath": {
+        "condition": "showBackground.value == true && backgroundType.value == \"video\"",
+        "fileType": "video",
+        "index": 3,
+        "order": 111,
+        "text": "ui_videoFilePath",
+        "type": "file",
+        "value": ""
+      },
+      "videoVolume": {
+        "condition": "showBackground.value == true && backgroundType.value == \"video\"",
+        "fraction": true,
+        "index": 4,
+        "max": 1,
+        "min": 0,
+        "order": 112,
+        "precision": 3,
+        "step": 0.01,
+        "text": "ui_videoVolume",
+        "type": "slider",
+        "value": 0.5
+      },
+      "wallpaperSource": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\"",
+        "index": 5,
+        "options": [
+          {
+            "label": "ui_local",
+            "value": "local"
+          },
+          {
+            "label": "ui_online",
+            "value": "online"
+          }
+        ],
+        "order": 103,
+        "text": "ui_wallpaperSource",
+        "type": "combo",
+        "value": "local"
+      },
+      "onlineCategory": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\"",
+        "index": 6,
+        "options": [
+          {
+            "label": "ui_onlineCategory_random",
+            "value": "random"
+          },
+          {
+            "label": "ui_onlineCategory_nature",
+            "value": "nature"
+          },
+          {
+            "label": "ui_onlineCategory_anime",
+            "value": "anime"
+          },
+          {
+            "label": "ui_onlineCategory_game",
+            "value": "game"
+          },
+          {
+            "label": "ui_onlineCategory_animal",
+            "value": "animal"
+          },
+          {
+            "label": "ui_onlineCategory_city",
+            "value": "city"
+          },
+          {
+            "label": "ui_onlineCategory_abstract",
+            "value": "abstract"
+          },
+          {
+            "label": "ui_onlineCategory_space",
+            "value": "space"
+          },
+          {
+            "label": "ui_onlineCategory_car",
+            "value": "car"
+          },
+          {
+            "label": "ui_onlineCategory_girl",
+            "value": "girl"
+          },
+          {
+            "label": "ui_onlineCategory_sport",
+            "value": "sport"
+          },
+          {
+            "label": "ui_onlineCategory_custom",
+            "value": "custom"
+          }
+        ],
+        "order": 104,
+        "text": "ui_onlineCategory",
+        "type": "combo",
+        "value": "random"
+      },
+      "onlineResolution": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\"",
+        "index": 7,
+        "options": [
+          {
+            "label": "ui_onlineResolution_720p",
+            "value": "1280x720"
+          },
+          {
+            "label": "ui_onlineResolution_768p",
+            "value": "1366x768"
+          },
+          {
+            "label": "ui_onlineResolution_900p",
+            "value": "1600x900"
+          },
+          {
+            "label": "ui_onlineResolution_1080p",
+            "value": "1920x1080"
+          },
+          {
+            "label": "ui_onlineResolution_1440p",
+            "value": "2560x1440"
+          },
+          {
+            "label": "ui_onlineResolution_4k",
+            "value": "3840x2160"
+          }
+        ],
+        "order": 105,
+        "text": "ui_onlineResolution",
+        "type": "combo",
+        "value": "2560x1440"
+      },
+      "onlineKeyword": {
+        "condition": "showBackground.value == true && backgroundType.value == \"slide\" && wallpaperSource.value == \"online\" && onlineCategory.value == \"custom\"",
+        "index": 8,
+        "order": 106,
+        "text": "ui_onlineKeyword",
+        "type": "textinput",
+        "value": ""
+      },
+      "clockShowCountdown": {
+        "condition": "showClock.value == true",
+        "index": 53,
+        "order": 128,
+        "text": "ui_clockShowCountdown",
+        "type": "bool",
+        "value": false
+      },
+      "clockCountdownName": {
+        "condition": "showClock.value == true && clockShowCountdown.value == true && clockCountdownMode.value == 'custom'",
+        "index": 54,
+        "order": 131,
+        "text": "ui_clockCountdownName",
+        "type": "textinput",
+        "value": "元旦"
+      },
+      "clockCountdownDate": {
+        "condition": "showClock.value == true && clockShowCountdown.value == true && clockCountdownMode.value == 'custom'",
+        "index": 55,
+        "order": 132,
+        "text": "ui_clockCountdownDate",
+        "type": "textinput",
+        "value": "2027-01-01"
+      },
+      "clockCountdownMode": {
+        "condition": "showClock.value == true && clockShowCountdown.value == true",
+        "index": 56,
+        "order": 129,
+        "text": "ui_clockCountdownMode",
+        "type": "combo",
+        "value": "festival",
+        "options": [
+          {
+            "label": "ui_clockCountdownMode_custom",
+            "value": "custom"
+          },
+          {
+            "label": "ui_clockCountdownMode_festival",
+            "value": "festival"
+          }
+        ]
+      },
+      "clockCountdownFestival": {
+        "condition": "showClock.value == true && clockShowCountdown.value == true && clockCountdownMode.value == 'festival'",
+        "index": 57,
+        "order": 130,
+        "text": "ui_clockCountdownFestival",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "ui_clockCountdownFestival_auto",
+            "value": "auto"
+          },
+          {
+            "label": "ui_clockCountdownFestival_newYear",
+            "value": "newYear"
+          },
+          {
+            "label": "ui_clockCountdownFestival_springFestival",
+            "value": "springFestival"
+          },
+          {
+            "label": "ui_clockCountdownFestival_lantern",
+            "value": "lantern"
+          },
+          {
+            "label": "ui_clockCountdownFestival_qingming",
+            "value": "qingming"
+          },
+          {
+            "label": "ui_clockCountdownFestival_laborDay",
+            "value": "laborDay"
+          },
+          {
+            "label": "ui_clockCountdownFestival_dragonBoat",
+            "value": "dragonBoat"
+          },
+          {
+            "label": "ui_clockCountdownFestival_qixi",
+            "value": "qixi"
+          },
+          {
+            "label": "ui_clockCountdownFestival_midAutumn",
+            "value": "midAutumn"
+          },
+          {
+            "label": "ui_clockCountdownFestival_chongYang",
+            "value": "chongYang"
+          },
+          {
+            "label": "ui_clockCountdownFestival_laba",
+            "value": "laba"
+          },
+          {
+            "label": "ui_clockCountdownFestival_newYearEve",
+            "value": "newYearEve"
+          },
+          {
+            "label": "ui_clockCountdownFestival_nationalDay",
+            "value": "nationalDay"
+          }
+        ]
+      },
+      "clockDigitAnimation": {
+        "condition": "showClock.value == true",
+        "index": 58,
+        "order": 150,
+        "text": "ui_clockDigitAnimation",
+        "type": "bool",
+        "value": false
+      },
+      "clockOffsetX": {
+        "condition": "showClock.value == true",
+        "type": "slider",
+        "min": -50,
+        "max": 50,
+        "step": 1,
+        "value": 0,
+        "index": 59,
+        "order": 143,
+        "text": "ui_clockOffsetX"
+      },
+      "clockOffsetY": {
+        "condition": "showClock.value == true",
+        "type": "slider",
+        "min": -50,
+        "max": 50,
+        "step": 1,
+        "value": 0,
+        "index": 60,
+        "order": 144,
+        "text": "ui_clockOffsetY"
+      },
+      "clockPeriodStyle": {
+        "condition": "showClock.value == true && clockHourFormat.value == '12' && clockShowPeriod.value == true",
+        "index": 61,
+        "order": 118,
+        "text": "ui_clockPeriodStyle",
+        "type": "combo",
+        "value": "upper",
+        "options": [
+          {
+            "label": "ui_clockPeriodStyle_upper",
+            "value": "upper"
+          },
+          {
+            "label": "ui_clockPeriodStyle_lower",
+            "value": "lower"
+          },
+          {
+            "label": "ui_clockPeriodStyle_zh",
+            "value": "zh"
+          }
+        ]
+      },
+      "clockFontWeight": {
+        "condition": "showClock.value == true",
+        "index": 62,
+        "order": 134,
+        "text": "ui_clockFontWeight",
+        "type": "combo",
+        "value": "regular",
+        "options": [
+          {
+            "label": "ui_clockFontWeight_light",
+            "value": "light"
+          },
+          {
+            "label": "ui_clockFontWeight_regular",
+            "value": "regular"
+          },
+          {
+            "label": "ui_clockFontWeight_semibold",
+            "value": "semibold"
+          }
+        ]
+      },
+      "clockExtraFontSize": {
+        "condition": "showClock.value == true",
+        "index": 63,
+        "order": 141,
+        "text": "ui_clockExtraFontSize",
+        "type": "slider",
+        "value": 100,
+        "min": 50,
+        "max": 150,
+        "step": 5
+      },
+      "clockExtraOpacity": {
+        "condition": "showClock.value == true",
+        "index": 64,
+        "order": 142,
+        "text": "ui_clockExtraOpacity",
+        "type": "slider",
+        "value": 100,
+        "min": 0,
+        "max": 100,
+        "step": 5
+      },
+      "clockNightDim": {
+        "condition": "showClock.value == true",
+        "index": 65,
+        "order": 146,
+        "text": "ui_clockNightDim",
+        "type": "bool",
+        "value": false
+      },
+      "clockNightDimStart": {
+        "condition": "showClock.value == true && clockNightDim.value == true",
+        "index": 66,
+        "order": 147,
+        "text": "ui_clockNightDimStart",
+        "type": "textinput",
+        "value": "23:00"
+      },
+      "clockNightDimEnd": {
+        "condition": "showClock.value == true && clockNightDim.value == true",
+        "index": 67,
+        "order": 148,
+        "text": "ui_clockNightDimEnd",
+        "type": "textinput",
+        "value": "07:00"
+      },
+      "clockNightDimOpacity": {
+        "condition": "showClock.value == true && clockNightDim.value == true",
+        "index": 68,
+        "order": 149,
+        "text": "ui_clockNightDimOpacity",
+        "type": "slider",
+        "value": 40,
+        "min": 10,
+        "max": 100,
+        "step": 5
+      },
+      "clockHourlyEffect": {
+        "condition": "showClock.value == true",
+        "index": 69,
+        "order": 151,
+        "text": "ui_clockHourlyEffect",
+        "type": "bool",
+        "value": true
+      },
+      "clockAutoColor": {
+        "condition": "showClock.value == true",
+        "index": 70,
+        "order": 136,
+        "text": "ui_clockAutoColor",
+        "type": "bool",
+        "value": false
+      }
+    },
+    "supportsaudioprocessing": true
+  },
+  "preview": "preview.jpg",
+  "ratingsex": "none",
+  "ratingviolence": "none",
+  "tags": [
+    "Music"
+  ],
+  "title": "幻境",
+  "type": "Web",
+  "version": 60,
+  "visibility": "public",
+  "workshopid": "3277017252",
+  "workshopurl": "steam://url/CommunityFilePage/3277017252"
 }

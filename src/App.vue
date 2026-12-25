@@ -33,10 +33,14 @@ const onlineLoading = computed(() => store.bgSet.onlineLoading);
 const slideSwitching = computed(() => store.bgSet.slideSwitching);
 const onlineError = computed(() => store.bgSet.onlineError);
 let clockBaseWidth = ref(0);
+//时钟尺寸基准：16:9 及更窄的屏幕按宽度，超宽屏按高度折算，避免上下溢出
+function calcClockBaseWidth(){
+  return Math.min(window.innerWidth, window.innerHeight * 16 / 9) * 0.01;
+}
 onMounted(() => {
   console.log('store',store);
   console.log('环境',process.env.NODE_ENV );
-  clockBaseWidth.value = window.innerWidth * 0.01;
+  clockBaseWidth.value = calcClockBaseWidth();
   if(process.env.NODE_ENV === 'production'){
      //监听用户属性改变
      //持续时间改变防抖
@@ -266,7 +270,7 @@ onMounted(() => {
   }
   window.addEventListener('resize', () => {
     emitter.emit('windowResize');
-    clockBaseWidth.value = window.innerWidth * 0.01;
+    clockBaseWidth.value = calcClockBaseWidth();
   });
 })
 
