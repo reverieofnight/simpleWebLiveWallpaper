@@ -138,7 +138,7 @@ function getAttribs(gl, programInfo) {
 }
 
 // 天气特效 WebGL 渲染器：粒子运动全部由顶点着色器按时间计算，每帧仅更新 uniform 并批量绘制
-export function createWeatherWebglRenderer({ canvas }) {
+export function createWeatherWebglRenderer({ canvas, onContextRestored }) {
   if (!canvas) return null;
   const contextAttrs = {
     alpha: true,
@@ -175,6 +175,24 @@ export function createWeatherWebglRenderer({ canvas }) {
   gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
 
+  // 长时间运行遇到显卡驱动重置/TDR 导致上下文丢失时，允许上下文恢复并由编排层重建渲染器
+  let contextLost = false;
+  let skipGlCleanup = false;
+  const handleContextLost = (event) => {
+    event.preventDefault();
+    contextLost = true;
+  };
+  const handleContextRestored = () => {
+    contextLost = false;
+    // 上下文恢复后旧 GPU 资源已由浏览器清空，跳过对失效句柄的 delete 操作
+    skipGlCleanup = true;
+    if (onContextRestored) {
+      onContextRestored();
+    }
+  };
+  canvas.addEventListener('webglcontextlost', handleContextLost, false);
+  canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+
   let rainCount = 0;
   let snowCount = 0;
   let rainVertexCount = 0;
@@ -185,6 +203,8 @@ export function createWeatherWebglRenderer({ canvas }) {
   let snowBuiltHeight = 0;
   let rainParams = null; // 每个雨滴 7 个参数：x, y, speed, slant, length, lineWidth, opacity
   let snowParams = null; // 每个雪花 8 个参数：x, y, drift, swayAmp, swayFreq, phase, radius, opacity
+  let rainVertexData = null; // 复用的上传缓冲，避免每次重定基准都新建临时数组
+  let snowVertexData = null;
   let shaderTime = 0;
   let enabledAttribs = [];
 
@@ -223,7 +243,11 @@ export function createWeatherWebglRenderer({ canvas }) {
   function uploadRainBuffer() {
     const params = rainParams;
     if (!params || rainCount <= 0) return;
-    const data = new Float32Array(rainCount * 6 * STRIDE_FLOATS);
+    const needed = rainCount * 6 * STRIDE_FLOATS;
+    if (!rainVertexData || rainVertexData.length !== needed) {
+      rainVertexData = new Float32Array(needed);
+    }
+    const data = rainVertexData;
     for (let i = 0; i < rainCount; i++) {
       const o = i * 7;
       writeParticle(
@@ -240,7 +264,11 @@ export function createWeatherWebglRenderer({ canvas }) {
   function uploadSnowBuffer() {
     const params = snowParams;
     if (!params || snowCount <= 0) return;
-    const data = new Float32Array(snowCount * 6 * STRIDE_FLOATS);
+    const needed = snowCount * 6 * STRIDE_FLOATS;
+    if (!snowVertexData || snowVertexData.length !== needed) {
+      snowVertexData = new Float32Array(needed);
+    }
+    const data = snowVertexData;
     for (let i = 0; i < snowCount; i++) {
       const o = i * 8;
       writeParticle(
@@ -263,6 +291,7 @@ export function createWeatherWebglRenderer({ canvas }) {
     rainVertexCount = count * 6;
     if (count <= 0) {
       rainParams = null;
+      rainVertexData = null;
       return;
     }
     const params = new Float64Array(count * 7);
@@ -290,6 +319,7 @@ export function createWeatherWebglRenderer({ canvas }) {
     snowVertexCount = count * 6;
     if (count <= 0) {
       snowParams = null;
+      snowVertexData = null;
       return;
     }
     const params = new Float64Array(count * 8);
@@ -394,6 +424,9 @@ export function createWeatherWebglRenderer({ canvas }) {
   }
 
   function render(dt, speedScale) {
+    if (contextLost) {
+      return;
+    }
     shaderTime += dt;
     if (shaderTime >= REBASE_INTERVAL) {
       rebaseParticles(shaderTime, speedScale);
@@ -433,6 +466,8 @@ export function createWeatherWebglRenderer({ canvas }) {
     snowCount = -1;
     rainParams = null;
     snowParams = null;
+    rainVertexData = null;
+    snowVertexData = null;
     shaderTime = 0;
   }
 
@@ -440,18 +475,24 @@ export function createWeatherWebglRenderer({ canvas }) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-    enabledAttribs.forEach((loc) => gl.disableVertexAttribArray(loc));
+    canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+    canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
+    if (!skipGlCleanup && !gl.isContextLost()) {
+      enabledAttribs.forEach((loc) => gl.disableVertexAttribArray(loc));
+      gl.deleteBuffer(rainBuffer);
+      gl.deleteBuffer(snowBuffer);
+      gl.deleteProgram(rainProgram.program);
+      gl.deleteProgram(snowProgram.program);
+    }
     enabledAttribs = [];
-    gl.deleteBuffer(rainBuffer);
-    gl.deleteBuffer(snowBuffer);
-    gl.deleteProgram(rainProgram.program);
-    gl.deleteProgram(snowProgram.program);
     rainVertexCount = 0;
     snowVertexCount = 0;
     rainCount = 0;
     snowCount = 0;
     rainParams = null;
     snowParams = null;
+    rainVertexData = null;
+    snowVertexData = null;
     shaderTime = 0;
   }
 

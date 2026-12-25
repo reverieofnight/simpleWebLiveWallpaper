@@ -38,8 +38,29 @@ export function createWeatherEffect({ getCanvas, getFpsLimit, onFps }) {
     if (!canvas) {
       return null;
     }
-    renderer = createWeatherWebglRenderer({ canvas });
+    renderer = createWeatherWebglRenderer({ canvas, onContextRestored: handleContextRestored });
     return renderer;
+  }
+
+  // WebGL 上下文恢复后重建渲染器与粒子资源，避免长时间运行中驱动重置导致特效永久消失
+  function handleContextRestored() {
+    const canvas = getCanvas();
+    if (!canvas) {
+      return;
+    }
+    if (renderer) {
+      renderer.destroy();
+      renderer = null;
+    }
+    const next = createWeatherWebglRenderer({ canvas, onContextRestored: handleContextRestored });
+    if (!next) {
+      return;
+    }
+    next.resize();
+    renderer = next;
+    if (activeEffect) {
+      next.setEffect(activeEffect, rainTarget, snowTarget);
+    }
   }
 
   function resize() {

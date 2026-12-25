@@ -61,6 +61,24 @@ function handleWindowResize() {
   webglRenderer?.setLayout(viewport);
 }
 
+// WebGL 上下文恢复后重建渲染器与 GPU 资源，避免长时间运行中驱动重置导致可视化永久消失
+function handleRendererContextRestored() {
+  const canvas = visualizerCanvasRef.value;
+  if (!canvas) {
+    return;
+  }
+  if (webglRenderer) {
+    webglRenderer.dispose();
+    webglRenderer = null;
+  }
+  const next = createWebGLRenderer({ canvas, onContextRestored: handleRendererContextRestored });
+  if (!next) {
+    return;
+  }
+  next.setLayout(viewport);
+  webglRenderer = next;
+}
+
 function updateFpsDisplay(fps) {
   if (!fpsEl.value) return;
   const text = `FPS:${fps}`;
@@ -81,7 +99,10 @@ function init() {
     // 关闭可视化时渲染器已被销毁，重新开启需要重建 WebGL 资源
     updateViewport();
     if (!webglRenderer) {
-      webglRenderer = createWebGLRenderer({ canvas: visualizerCanvasRef.value });
+      webglRenderer = createWebGLRenderer({
+        canvas: visualizerCanvasRef.value,
+        onContextRestored: handleRendererContextRestored,
+      });
       webglRenderer?.setLayout(viewport);
     }
     engine?.reset();
@@ -116,7 +137,10 @@ function destroy() {
 
 onMounted(() => {
   updateViewport();
-  webglRenderer = createWebGLRenderer({ canvas: visualizerCanvasRef.value });
+  webglRenderer = createWebGLRenderer({
+    canvas: visualizerCanvasRef.value,
+    onContextRestored: handleRendererContextRestored,
+  });
   webglRenderer?.setLayout(viewport);
   engine = createEngine({
     getFpsLimit: () => fpsLimit.value,

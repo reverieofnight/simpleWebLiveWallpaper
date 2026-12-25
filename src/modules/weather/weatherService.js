@@ -25,7 +25,6 @@ export function createWeatherService({ getApiKey, getCityCode, setCityCode, onDa
       params: { key },
       timeout: WEATHER_REQUEST_TIMEOUT,
     });
-    console.log('ip定位结果', res.data);
     if (res.status === 200 && res.data && res.data.status === '1' && res.data.adcode) {
       const adcode = adCodeMap[res.data.city];
       if (!adcode) {
@@ -40,7 +39,7 @@ export function createWeatherService({ getApiKey, getCityCode, setCityCode, onDa
     try {
       localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(data));
     } catch (err) {
-      console.log('离线天气缓存写入失败', err);
+      // 本地缓存写入失败不影响实时天气展示
     }
   }
 
@@ -49,7 +48,6 @@ export function createWeatherService({ getApiKey, getCityCode, setCityCode, onDa
       const cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY));
       if (cached && cached.reporttime) {
         if (city && cached.adcode !== city) {
-          console.log('离线天气城市不匹配');
           return null;
         }
         const now = dayjs().valueOf();
@@ -57,10 +55,9 @@ export function createWeatherService({ getApiKey, getCityCode, setCityCode, onDa
         if (now - old <= WEATHER_CACHE_TTL) {
           return cached;
         }
-        console.log('离线天气数据过时');
       }
     } catch (err) {
-      console.log('离线天气数据解析失败', err);
+      // 缓存损坏时忽略，退回重新请求
     }
     return null;
   }
@@ -68,7 +65,6 @@ export function createWeatherService({ getApiKey, getCityCode, setCityCode, onDa
   function fallbackToOffline(city) {
     const cached = readOfflineWeather(city);
     if (cached) {
-      console.log('离线天气', cached);
       onData(cached, 'cache');
     } else {
       onError();
@@ -105,18 +101,15 @@ export function createWeatherService({ getApiKey, getCityCode, setCityCode, onDa
       }
       if (isValidWeatherResponse(res)) {
         const data = res.data.lives[0];
-        console.log('实时天气', data);
         writeOfflineWeather(data);
         onData(data, 'network');
       } else {
-        console.log('天气获取失败', res.data);
         fallbackToOffline(city);
       }
     } catch (err) {
       if (seq !== requestSeq) {
         return;
       }
-      console.log('天气请求失败', err);
       fallbackToOffline(city);
     }
   }

@@ -647,10 +647,12 @@ export function createBackgroundSource({
     }
   }
 
-  function dispose() {
+  function dispose(skipGlDelete) {
     detachVideoSync();
-    for (let i = 0; i < layerTextures.length; i++) {
-      if (layerTextures[i].tex) gl.deleteTexture(layerTextures[i].tex);
+    if (!skipGlDelete) {
+      for (let i = 0; i < layerTextures.length; i++) {
+        if (layerTextures[i].tex) gl.deleteTexture(layerTextures[i].tex);
+      }
     }
     layerTextures.length = 0;
     bgReady = false;

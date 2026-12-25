@@ -36,7 +36,7 @@ const SHADOW_COMPOSITE_PAD = SHADOW_OFFSET + SHADOW_BLUR_SUPPORT;
 const SHADOW_WORK_PAD = SHADOW_OFFSET + SHADOW_BLUR_SUPPORT * 2;
 
 // 可视化主渲染器：单画布 WebGL，统一绘制背景毛玻璃、阴影、频谱与冲浪小人
-export function createWebGLRenderer({ canvas }) {
+export function createWebGLRenderer({ canvas, onContextRestored }) {
   if (!canvas) return null;
   const gl = canvas.getContext('webgl', {
     alpha: true,
@@ -91,6 +91,22 @@ export function createWebGLRenderer({ canvas }) {
   if (!surferIconTexture) return null;
   let surferIconReady = false;
   let disposed = false;
+  // 长时间运行遇到驱动重置/TDR 导致 WebGL 上下文丢失时，允许恢复并由组件层重建渲染器
+  let contextLost = false;
+  let skipGlCleanup = false;
+  const handleContextLost = (event) => {
+    event.preventDefault();
+    contextLost = true;
+  };
+  const handleContextRestored = () => {
+    contextLost = false;
+    skipGlCleanup = true;
+    if (onContextRestored) {
+      onContextRestored();
+    }
+  };
+  canvas.addEventListener('webglcontextlost', handleContextLost, false);
+  canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
   function loadSurferIcon() {
     const img = new Image();
     img.onload = () => {
@@ -225,7 +241,7 @@ export function createWebGLRenderer({ canvas }) {
   });
 
   function setLayout(vp) {
-    if (!gl) return;
+    if (!gl || contextLost) return;
     width = Math.max(1, vp.width);
     height = Math.max(1, vp.height);
     centerX = vp.centerX;
@@ -611,12 +627,12 @@ export function createWebGLRenderer({ canvas }) {
   }
 
   function prepare() {
-    if (!gl || !targetsReady || !width || !height) return false;
+    if (!gl || contextLost || !targetsReady || !width || !height) return false;
     return background.prepare();
   }
 
   function render(barData, circleData, waveData, playing, dt, opts) {
-    if (!gl || !background.isReady()) return false;
+    if (!gl || contextLost || !background.isReady()) return false;
     const barOn = !!(opts && opts.barOn);
     const circleOn = !!(opts && opts.circleOn);
     const bottomStyle = opts && opts.bottomStyle ? opts.bottomStyle : 'bar';
@@ -827,31 +843,39 @@ export function createWebGLRenderer({ canvas }) {
   }
 
   function clear() {
-    if (!gl) return;
+    if (!gl || contextLost) return;
     clearMain();
   }
 
   function reset() {
+    if (!gl) return;
     alpha = 0;
     surfer.reset();
-    clear();
+    if (!contextLost) {
+      clearMain();
+    }
   }
 
   function dispose() {
     if (!gl) return;
     disposed = true;
-    background.dispose();
-    destroyTarget(gl, targetA);
-    destroyTarget(gl, targetB);
-    destroyTarget(gl, rawLowTarget);
-    destroyTarget(gl, bottomLayerTarget);
-    destroyTarget(gl, sceneTargetA);
-    destroyTarget(gl, sceneTargetB);
-    destroyTarget(gl, shadowMaskTarget);
-    destroyTarget(gl, shadowCircleTarget);
-    destroyTarget(gl, shadowBlurTarget);
-    destroyTarget(gl, shadowQuarterTarget);
-    destroyTarget(gl, shadowQuarterTargetB);
+    canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+    canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
+    const canCleanupGl = !skipGlCleanup && !gl.isContextLost();
+    background.dispose(!canCleanupGl);
+    if (canCleanupGl) {
+      destroyTarget(gl, targetA);
+      destroyTarget(gl, targetB);
+      destroyTarget(gl, rawLowTarget);
+      destroyTarget(gl, bottomLayerTarget);
+      destroyTarget(gl, sceneTargetA);
+      destroyTarget(gl, sceneTargetB);
+      destroyTarget(gl, shadowMaskTarget);
+      destroyTarget(gl, shadowCircleTarget);
+      destroyTarget(gl, shadowBlurTarget);
+      destroyTarget(gl, shadowQuarterTarget);
+      destroyTarget(gl, shadowQuarterTargetB);
+    }
     targetA = null;
     targetB = null;
     rawLowTarget = null;
@@ -864,21 +888,23 @@ export function createWebGLRenderer({ canvas }) {
     shadowQuarterTarget = null;
     shadowQuarterTargetB = null;
     targetsReady = false;
-    if (quadBuffer) gl.deleteBuffer(quadBuffer);
-    if (shapeBuffer) gl.deleteBuffer(shapeBuffer);
-    if (spriteBuffer) gl.deleteBuffer(spriteBuffer);
-    if (surferIconTexture) gl.deleteTexture(surferIconTexture);
-    gl.deleteProgram(layerProgram.program);
-    gl.deleteProgram(blurProgram.program);
-    gl.deleteProgram(bottomProgram.program);
-    gl.deleteProgram(centerProgram.program);
-    gl.deleteProgram(solidProgram.program);
-    gl.deleteProgram(copyProgram.program);
-    gl.deleteProgram(shadowCompositeProgram.program);
-    gl.deleteProgram(strokeProgram.program);
-    gl.deleteProgram(sceneCompositeProgram.program);
-    gl.deleteProgram(surferProgram.program);
-    gl.deleteProgram(surferStyleProgram.program);
+    if (canCleanupGl) {
+      if (quadBuffer) gl.deleteBuffer(quadBuffer);
+      if (shapeBuffer) gl.deleteBuffer(shapeBuffer);
+      if (spriteBuffer) gl.deleteBuffer(spriteBuffer);
+      if (surferIconTexture) gl.deleteTexture(surferIconTexture);
+      gl.deleteProgram(layerProgram.program);
+      gl.deleteProgram(blurProgram.program);
+      gl.deleteProgram(bottomProgram.program);
+      gl.deleteProgram(centerProgram.program);
+      gl.deleteProgram(solidProgram.program);
+      gl.deleteProgram(copyProgram.program);
+      gl.deleteProgram(shadowCompositeProgram.program);
+      gl.deleteProgram(strokeProgram.program);
+      gl.deleteProgram(sceneCompositeProgram.program);
+      gl.deleteProgram(surferProgram.program);
+      gl.deleteProgram(surferStyleProgram.program);
+    }
   }
 
   return {
