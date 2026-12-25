@@ -19,7 +19,6 @@ export const WEATHER_PROPERTY_KEYS = [
   'weatherEffectType',
   'weatherShowFPS',
 ];
-export const WEATHER_EFFECT_TYPE_AUTO = 'auto';
 export const WEATHER_EFFECT_TYPES = ['rain', 'snow', 'sleet'];
 
 export const AMAP_WEATHER_URL = 'https://restapi.amap.com/v3/weather/weatherInfo';

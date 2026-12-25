@@ -318,6 +318,7 @@ defineExpose({
   }
   .weather-fps{
     position: absolute;
+    z-index: 2;
     left: 100px;
     top: 112px;
     font: 20px Arial;

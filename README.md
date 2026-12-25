@@ -182,7 +182,8 @@ simpleWebLiveWallpaper/
 │   │   ├── weather/         # 天气模块 + 雨/雪/雨夹雪特效
 │   │   │   ├── constants.js      # 天气常量（刷新间隔、缓存、卡片缩放范围、粒子参数）
 │   │   │   ├── weatherService.js # 高德天气请求、IP 定位与离线缓存
-│   │   │   ├── effect.js         # 雨/雪/雨夹雪粒子特效引擎
+│   │   │   ├── effect.js         # 雨/雪/雨夹雪粒子特效编排（WebGL）
+│   │   │   ├── effectWebgl.js    # 雨雪粒子 WebGL 渲染器
 │   │   │   └── weatherToIcon.js  # 天气文案归类与图标映射
 │   │   └── audioVisualizer/ # 音频可视化模块
 │   │       ├── constants.js      # 频谱常量（数量、间距、平滑速率等）
