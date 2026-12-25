@@ -1,4 +1,5 @@
 import { defineStore } from "pinia"
+import { CLOCK_DEFAULTS } from '@/modules/clock/constants'
 const store = {
     state:() => {
         return {
@@ -19,13 +20,7 @@ const store = {
                 switchAnimation:'',
             },
             clockSet:{
-                showClock:false,
-                clockHourFormat:'24',
-                clockShowSeconds:true,
-                clockDateFormat:'en',
-                clockOpacity:100,
-                clockFont:'digital',
-                clockFontSize:100,
+                ...CLOCK_DEFAULTS,
             },
             weatherSet:{
                 showWeather:false,

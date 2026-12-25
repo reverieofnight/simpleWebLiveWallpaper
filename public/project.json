@@ -27,6 +27,20 @@
 				"ui_clockHourFormat_12" : "12-hour",
 				"ui_clockHourFormat_24" : "24-hour",
 				"ui_clockShowSeconds" : "show Seconds",
+				"ui_clockShowDate" : "show Date",
+				"ui_clockShowYear" : "show Year",
+				"ui_clockShowWeekday" : "show Weekday",
+				"ui_clockDateStyle" : "date Style",
+				"ui_clockDateStyle_text" : "text",
+				"ui_clockDateStyle_full" : "full",
+				"ui_clockDateStyle_numeric" : "numeric",
+				"ui_clockDateStyle_monthDay" : "month/day",
+				"ui_clockColonStyle" : "colon Style",
+				"ui_clockColonStyle_blink" : "blink",
+				"ui_clockColonStyle_steady" : "steady",
+				"ui_clockColonStyle_slow" : "slow blink",
+				"ui_clockShowPeriod" : "show AM/PM",
+				"ui_clockPadZero" : "pad Hour",
 				"ui_circleFillEffect" : "center spectrum style",
 				"ui_circleFillEffect_none" : "line",
 				"ui_circleFillEffect_semiTransparent" : "semi-transparent",
@@ -115,6 +129,20 @@
 				"ui_clockHourFormat_12" : "12小时制",
 				"ui_clockHourFormat_24" : "24小时制",
 				"ui_clockShowSeconds" : "显示秒",
+				"ui_clockShowDate" : "显示日期",
+				"ui_clockShowYear" : "显示年份",
+				"ui_clockShowWeekday" : "显示星期",
+				"ui_clockDateStyle" : "日期样式",
+				"ui_clockDateStyle_text" : "文字日期",
+				"ui_clockDateStyle_full" : "完整日期",
+				"ui_clockDateStyle_numeric" : "数字日期",
+				"ui_clockDateStyle_monthDay" : "月日数字",
+				"ui_clockColonStyle" : "冒号样式",
+				"ui_clockColonStyle_blink" : "闪烁",
+				"ui_clockColonStyle_steady" : "常亮",
+				"ui_clockColonStyle_slow" : "慢闪",
+				"ui_clockShowPeriod" : "显示 AM/PM",
+				"ui_clockPadZero" : "小时补零",
 				"ui_circleFillEffect" : "中心频谱样式",
 				"ui_circleFillEffect_none" : "线条",
 				"ui_circleFillEffect_semiTransparent" : "半透明",
@@ -189,7 +217,7 @@
 			{
 				"condition" : "showWeather.value == true",
 				"index" : 15,
-				"order" : 126,
+				"order" : 133,
 				"text" : "ui_apiKey",
 				"type" : "textinput",
 				"value" : ""
@@ -198,13 +226,13 @@
 			{
 				"condition" : "showWeather.value == true",
 				"index" : 16,
-				"order" : 127,
+				"order" : 134,
 				"text" : "<a href='https://steamcommunity.com/sharedfiles/filedetails/?id=3277017252' >没有apiKey?点击这里查看帮助</a>"
 			},
 			"audioVisualizer" : 
 			{
 				"index" : 17,
-				"order" : 130,
+				"order" : 137,
 				"text" : "ui_audioVisualizer",
 				"type" : "bool",
 				"value" : true
@@ -237,7 +265,7 @@
 			{
 				"condition" : "showWeather.value == true",
 				"index" : 14,
-				"order" : 125,
+				"order" : 132,
 				"text" : "ui_cityCode",
 				"type" : "textinput",
 				"value" : "110000"
@@ -364,31 +392,128 @@
 				"text" : "ui_sectionClock",
 				"type" : "title"
 			},
+			"clockShowDate" : 
+			{
+				"condition" : "showClock.value == true",
+				"index" : 41,
+				"order" : 122,
+				"text" : "ui_clockShowDate",
+				"type" : "bool",
+				"value" : true
+			},
+			"clockShowYear" : 
+			{
+				"condition" : "showClock.value == true",
+				"index" : 42,
+				"order" : 123,
+				"text" : "ui_clockShowYear",
+				"type" : "bool",
+				"value" : true
+			},
+			"clockShowWeekday" : 
+			{
+				"condition" : "showClock.value == true",
+				"index" : 43,
+				"order" : 124,
+				"text" : "ui_clockShowWeekday",
+				"type" : "bool",
+				"value" : true
+			},
+			"clockDateStyle" : 
+			{
+				"condition" : "showClock.value == true",
+				"index" : 44,
+				"options" : 
+				[
+					{
+						"label" : "ui_clockDateStyle_text",
+						"value" : "text"
+					},
+					{
+						"label" : "ui_clockDateStyle_full",
+						"value" : "full"
+					},
+					{
+						"label" : "ui_clockDateStyle_numeric",
+						"value" : "numeric"
+					},
+					{
+						"label" : "ui_clockDateStyle_monthDay",
+						"value" : "monthDay"
+					}
+				],
+				"order" : 125,
+				"text" : "ui_clockDateStyle",
+				"type" : "combo",
+				"value" : "text"
+			},
+			"clockColonStyle" : 
+			{
+				"condition" : "showClock.value == true",
+				"index" : 45,
+				"options" : 
+				[
+					{
+						"label" : "ui_clockColonStyle_blink",
+						"value" : "blink"
+					},
+					{
+						"label" : "ui_clockColonStyle_steady",
+						"value" : "steady"
+					},
+					{
+						"label" : "ui_clockColonStyle_slow",
+						"value" : "slow"
+					}
+				],
+				"order" : 126,
+				"text" : "ui_clockColonStyle",
+				"type" : "combo",
+				"value" : "blink"
+			},
+			"clockShowPeriod" : 
+			{
+				"condition" : "showClock.value == true && clockHourFormat.value == \"12\"",
+				"index" : 46,
+				"order" : 127,
+				"text" : "ui_clockShowPeriod",
+				"type" : "bool",
+				"value" : true
+			},
+			"clockPadZero" : 
+			{
+				"condition" : "showClock.value == true",
+				"index" : 47,
+				"order" : 128,
+				"text" : "ui_clockPadZero",
+				"type" : "bool",
+				"value" : true
+			},
 			"sectionClockDivider" : 
 			{
 				"index" : 37,
-				"order" : 122,
+				"order" : 129,
 				"style" : "fade",
 				"type" : "divider"
 			},
 			"sectionWeatherTitle" : 
 			{
 				"index" : 38,
-				"order" : 123,
+				"order" : 130,
 				"text" : "ui_sectionWeather",
 				"type" : "title"
 			},
 			"sectionWeatherDivider" : 
 			{
 				"index" : 39,
-				"order" : 128,
+				"order" : 135,
 				"style" : "fade",
 				"type" : "divider"
 			},
 			"sectionVisualizerTitle" : 
 			{
 				"index" : 40,
-				"order" : 129,
+				"order" : 136,
 				"text" : "ui_sectionVisualizer",
 				"type" : "title"
 			},
@@ -396,7 +521,7 @@
 			{
 				"condition" : "audioVisualizer.value == true",
 				"index" : 19,
-				"order" : 135,
+				"order" : 142,
 				"text" : "ui_enableBar",
 				"type" : "bool",
 				"value" : true
@@ -420,7 +545,7 @@
 						"value" : "wave"
 					}
 				],
-				"order" : 136,
+				"order" : 143,
 				"text" : "ui_bottomStyle",
 				"type" : "combo",
 				"value" : "bar"
@@ -429,7 +554,7 @@
 			{
 				"condition" : "audioVisualizer.value == true",
 				"index" : 18,
-				"order" : 131,
+				"order" : 138,
 				"text" : "ui_enableCircle",
 				"type" : "bool",
 				"value" : true
@@ -453,7 +578,7 @@
 						"value" : "frosted"
 					}
 				],
-				"order" : 137,
+				"order" : 144,
 				"text" : "ui_barFillEffect",
 				"type" : "combo",
 				"value" : "frosted"
@@ -464,7 +589,7 @@
 				"index" : 22,
 				"max" : 100,
 				"min" : 0,
-				"order" : 138,
+				"order" : 145,
 				"step" : 1,
 				"text" : "ui_barSemiOpacity",
 				"type" : "slider",
@@ -474,7 +599,7 @@
 			{
 				"condition" : "audioVisualizer.value == true && enableBar.value == true",
 				"index" : 26,
-				"order" : 139,
+				"order" : 146,
 				"text" : "ui_barShadow",
 				"type" : "bool",
 				"value" : true
@@ -498,7 +623,7 @@
 						"value" : "frosted"
 					}
 				],
-				"order" : 132,
+				"order" : 139,
 				"text" : "ui_circleFillEffect",
 				"type" : "combo",
 				"value" : "none"
@@ -509,7 +634,7 @@
 				"index" : 23,
 				"max" : 100,
 				"min" : 0,
-				"order" : 133,
+				"order" : 140,
 				"step" : 1,
 				"text" : "ui_circleSemiOpacity",
 				"type" : "slider",
@@ -519,7 +644,7 @@
 			{
 				"condition" : "audioVisualizer.value == true && enableCircle.value == true",
 				"index" : 25,
-				"order" : 134,
+				"order" : 141,
 				"text" : "ui_circleShadow",
 				"type" : "bool",
 				"value" : true
@@ -584,7 +709,7 @@
 			{
 				"condition" : "audioVisualizer.value == true",
 				"index" : 24,
-				"order" : 140,
+				"order" : 147,
 				"text" : "ui_showFPS",
 				"type" : "bool",
 				"value" : false
@@ -592,7 +717,7 @@
 			"showWeather" : 
 			{
 				"index" : 13,
-				"order" : 124,
+				"order" : 131,
 				"text" : "ui_showWeather",
 				"type" : "bool",
 				"value" : true

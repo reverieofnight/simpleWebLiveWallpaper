@@ -20,14 +20,12 @@
         </template>
         <div v-if="time.period" class="period">{{ time.period }}</div>
       </div>
-      <div class="date-wrapper">
-        <div class="date" :style="{fontSize:scaledBase * 4 + 'px'}">
-          <span>{{ time.month }}</span>
-          <span>{{ time.day }}</span>
-          <span>{{ time.weekday }}</span>
+      <div v-if="time.dateLine || time.yearLine" class="date-wrapper">
+        <div v-if="time.dateLine" class="date" :style="{fontSize:scaledBase * 4 + 'px'}">
+          {{ time.dateLine }}
         </div>
-        <div class="year" :style="{fontSize:scaledBase * 4 + 'px'}">
-          {{ time.year }}
+        <div v-if="time.yearLine" class="year" :style="{fontSize:scaledBase * 4 + 'px'}">
+          {{ time.yearLine }}
         </div>
       </div>
     </div>
@@ -35,10 +33,11 @@
 </template>
 
 <script setup>
-import { ref,reactive,computed } from 'vue';
+import { ref,reactive,computed,watch } from 'vue';
 import dayjs from 'dayjs';
-import translate from '@/translate/clock';
 import { useStore } from '@/pinia';
+import { CLOCK_DEFAULTS, CLOCK_FONT_FAMILIES, CLOCK_FONT_SIZE_MIN, CLOCK_FONT_SIZE_MAX } from './constants';
+import { formatClock } from './formatter';
 const props = defineProps({
   // 时钟基础宽度
   base: {
@@ -47,100 +46,121 @@ const props = defineProps({
   }
 })
 const store = useStore();
-const hourFormat = computed(() => store.clockSet.clockHourFormat || '24');
-const showSeconds = computed(() => store.clockSet.clockShowSeconds !== false);
-const dateFormat = computed(() => store.clockSet.clockDateFormat || 'en');
+const settings = computed(() => {
+  const merged = { ...CLOCK_DEFAULTS };
+  Object.keys(CLOCK_DEFAULTS).forEach((key) => {
+    const value = store.clockSet[key];
+    if(value !== undefined && value !== null){
+      merged[key] = value;
+    }
+  });
+  return merged;
+});
+const showSeconds = computed(() => settings.value.clockShowSeconds !== false);
 const clockOpacity = computed(() => {
-  const value = store.clockSet.clockOpacity;
-  if(typeof value !== 'number') return 1;
+  const raw = settings.value.clockOpacity;
+  const value = typeof raw === 'number' ? raw : CLOCK_DEFAULTS.clockOpacity;
   return Math.min(100, Math.max(0, value)) / 100;
 });
-const CLOCK_FONT_FAMILIES = {
-  digital: "'digital'",
-  sans: "'Microsoft YaHei', 'Segoe UI', sans-serif",
-  serif: "'SimSun', 'Georgia', serif",
-  mono: "'Consolas', 'Courier New', monospace",
-};
-const clockFontFamily = computed(() => CLOCK_FONT_FAMILIES[store.clockSet.clockFont] || CLOCK_FONT_FAMILIES.digital);
+const clockFontFamily = computed(() => CLOCK_FONT_FAMILIES[settings.value.clockFont] || CLOCK_FONT_FAMILIES.digital);
 const fontScale = computed(() => {
-  const value = store.clockSet.clockFontSize;
-  if(typeof value !== 'number') return 1;
-  return Math.min(200, Math.max(50, value)) / 100;
+  const raw = settings.value.clockFontSize;
+  const value = typeof raw === 'number' ? raw : CLOCK_DEFAULTS.clockFontSize;
+  return Math.min(CLOCK_FONT_SIZE_MAX, Math.max(CLOCK_FONT_SIZE_MIN, value)) / 100;
 });
 const scaledBase = computed(() => props.base * fontScale.value);
 
 const time = reactive({
-  year:'',
-  month:'',
-  day:'',
-  weekday:'',
+  dateLine:'',
+  yearLine:'',
   hour:'',
   minute:'',
   second:'',
   period:'',
 })
 //时钟更新定时器
-let timer = '';
+let timer = null;
 //是否显示时钟层
 const showLayer = ref(false);
-//点激活
-const dotActive = ref(false);
+//冒号激活状态
+const dotActive = computed(() => {
+  const style = settings.value.clockColonStyle;
+  if(style === 'steady'){
+    return true;
+  }
+  const second = Number(time.second) || 0;
+  if(style === 'slow'){
+    return Math.floor(second / 2) % 2 === 0;
+  }
+  return second % 2 === 0;
+});
 function renderTime(){
-  const now = dayjs();
-  const month = now.format('MM');
-  const day = now.format('DD');
-  if(dateFormat.value === 'zh'){
-    time.year = now.format('YYYY') + '年';
-    time.month = (now.month() + 1) + '月';
-    time.day = now.date() + '日';
-    time.weekday = '\u00A0' + translate.weekday.zh[now.day()];
-  } else {
-    time.year = now.format('YYYY');
-    time.month = translate.month.en[month] + ',';
-    time.day = day + ',';
-    time.weekday = translate.weekday.en[now.day()];
-  }
-  const hour24 = now.hour();
-  if(hourFormat.value === '12'){
-    const hour12 = hour24 % 12 || 12;
-    time.hour = hour12 < 10 ? ' ' + hour12 : String(hour12);
-    time.period = hour24 < 12 ? 'AM' : 'PM';
-  } else {
-    time.hour = now.format('HH');
-    time.period = '';
-  }
-  time.minute = now.format('mm');
-  const second = now.format('ss');
-  if(time.second !== second){
-    dotActive.value = !dotActive.value;
-  }
-  time.second = second;
+  Object.assign(time, formatClock(dayjs(), settings.value));
 }
-function init(){
-  console.log('初始化时钟层');
-  showLayer.value = true;
+function clearTimer(){
   if(timer){
-    clearInterval(timer);
+    clearTimeout(timer);
+    timer = null;
+  }
+}
+//对齐到下一个整秒触发，每次触发后基于当前时间重新计算，避免累计漂移
+function scheduleTick(){
+  clearTimer();
+  const delay = 1000 - (Date.now() % 1000);
+  timer = setTimeout(() => {
+    timer = null;
+    renderTime();
+    scheduleTick();
+  }, delay);
+}
+//壁纸从全屏暂停或休眠恢复后立即刷新并重新对齐
+function handleResume(){
+  if(!showLayer.value || document.hidden){
+    return;
   }
   renderTime();
-  timer = setInterval(renderTime,100);
+  scheduleTick();
+}
+function handleVisibilityChange(){
+  if(!document.hidden){
+    handleResume();
+  }
+}
+function init(){
+  showLayer.value = true;
+  clearTimer();
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('focus', handleResume);
+  renderTime();
+  scheduleTick();
 }
 function destroy(){
   showLayer.value = false;
-  console.log('销毁时钟层');
-  if(timer){
-    clearInterval(timer);
-  }
+  clearTimer();
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('focus', handleResume);
 }
+watch(settings, () => {
+  if(showLayer.value){
+    renderTime();
+  }
+});
 
 defineExpose({
   init,
   destroy,
-  showLayer
 })
 </script>
 
 <style lang="less" scoped>
+.clock-layer{
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  transform: translate3d(-50%,-50%,0);
+}
 .clock-wrapper{
   position: relative;
   display: flex;

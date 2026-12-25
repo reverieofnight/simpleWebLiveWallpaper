@@ -20,6 +20,7 @@ import audioVisualizerModule from '@/modules/audioVisualizer/index.vue';
 import { onMounted,ref,computed } from 'vue';
 import { useStore } from "@/pinia";
 import emitter from '@/utils/mitt';
+import { CLOCK_DEFAULTS, CLOCK_PROPERTY_KEYS } from '@/modules/clock/constants';
 
 const backgroundModuleRef = ref();
 const clockModuleRef = ref();
@@ -103,30 +104,12 @@ onMounted(() => {
             clockModuleRef.value.destroy();
           }
         }
-        //时钟小时制
-        if(properties.clockHourFormat){
-          store.clockSet.clockHourFormat = properties.clockHourFormat.value;
-        }
-        //时钟显示秒
-        if(properties.clockShowSeconds){
-          store.clockSet.clockShowSeconds = properties.clockShowSeconds.value;
-        }
-        //时钟日期格式
-        if(properties.clockDateFormat){
-          store.clockSet.clockDateFormat = properties.clockDateFormat.value;
-        }
-        //时钟透明度
-        if(properties.clockOpacity){
-          store.clockSet.clockOpacity = properties.clockOpacity.value;
-        }
-        //时钟字体
-        if(properties.clockFont){
-          store.clockSet.clockFont = properties.clockFont.value;
-        }
-        //时钟字号
-        if(properties.clockFontSize){
-          store.clockSet.clockFontSize = properties.clockFontSize.value;
-        }
+        //其余时钟属性与 store 字段同名，统一映射
+        CLOCK_PROPERTY_KEYS.forEach((key) => {
+          if(properties[key]){
+            store.clockSet[key] = properties[key].value;
+          }
+        });
         //显示天气
         if(properties.showWeather){
           let showWeather = properties.showWeather.value;
@@ -256,13 +239,7 @@ onMounted(() => {
     store.bgSet.videoVolume = 0.5;
     backgroundModuleRef.value.init();
     //显示时钟
-    store.clockSet.showClock = true;
-    store.clockSet.clockHourFormat = '24';
-    store.clockSet.clockShowSeconds = true;
-    store.clockSet.clockDateFormat = 'en';
-    store.clockSet.clockOpacity = 100;
-    store.clockSet.clockFont = 'digital';
-    store.clockSet.clockFontSize = 100;
+    Object.assign(store.clockSet, CLOCK_DEFAULTS, { showClock: true });
     clockModuleRef.value.init();
     //显示天气
     store.weatherSet.showWeather = true;
@@ -287,10 +264,10 @@ onMounted(() => {
     store.fpsLimit = 160;
     console.log('帧数限制',store.fpsLimit);
   }
-  window.onresize = () => {
+  window.addEventListener('resize', () => {
     emitter.emit('windowResize');
     clockBaseWidth.value = window.innerWidth * 0.01;
-  }
+  });
 })
 
 function handleClickNext(){
@@ -332,14 +309,6 @@ function handleUpdateWeather(){
   }
   .audio-visualizer-layer{
     z-index: 1;
-  }
-  .clock-layer{
-    z-index: 3;
-    position: absolute;
-    transform: translate3d(-50%,-50%,0);
-    left:50%;
-    top:50%;
-    width: max-content;
   }
   .control-panel{
     padding:20px;
