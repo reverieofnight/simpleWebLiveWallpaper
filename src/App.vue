@@ -1,6 +1,6 @@
 <template>
   <div class="view-container">
-    <clockModule ref="clockModuleRef" :base="clockBaseWidth" :style="{transform:'translate3d(-50%,-'+ clockBaseWidth * 6 + 'px,0)'}" />
+    <clockModule ref="clockModuleRef" :base="clockBaseWidth" />
     <backgroundModule ref="backgroundModuleRef" />
     <audioVisualizerModule ref="audioVisualizerModuleRef" />
     <weatherModule ref="weatherModuleRef" />
@@ -102,6 +102,30 @@ onMounted(() => {
           } else {
             clockModuleRef.value.destroy();
           }
+        }
+        //时钟小时制
+        if(properties.clockHourFormat){
+          store.clockSet.clockHourFormat = properties.clockHourFormat.value;
+        }
+        //时钟显示秒
+        if(properties.clockShowSeconds){
+          store.clockSet.clockShowSeconds = properties.clockShowSeconds.value;
+        }
+        //时钟日期格式
+        if(properties.clockDateFormat){
+          store.clockSet.clockDateFormat = properties.clockDateFormat.value;
+        }
+        //时钟透明度
+        if(properties.clockOpacity){
+          store.clockSet.clockOpacity = properties.clockOpacity.value;
+        }
+        //时钟字体
+        if(properties.clockFont){
+          store.clockSet.clockFont = properties.clockFont.value;
+        }
+        //时钟字号
+        if(properties.clockFontSize){
+          store.clockSet.clockFontSize = properties.clockFontSize.value;
         }
         //显示天气
         if(properties.showWeather){
@@ -233,6 +257,12 @@ onMounted(() => {
     backgroundModuleRef.value.init();
     //显示时钟
     store.clockSet.showClock = true;
+    store.clockSet.clockHourFormat = '24';
+    store.clockSet.clockShowSeconds = true;
+    store.clockSet.clockDateFormat = 'en';
+    store.clockSet.clockOpacity = 100;
+    store.clockSet.clockFont = 'digital';
+    store.clockSet.clockFontSize = 100;
     clockModuleRef.value.init();
     //显示天气
     store.weatherSet.showWeather = true;
@@ -306,9 +336,10 @@ function handleUpdateWeather(){
   .clock-layer{
     z-index: 3;
     position: absolute;
-    transform: translate3d(0,0,0);
+    transform: translate3d(-50%,-50%,0);
     left:50%;
     top:50%;
+    width: max-content;
   }
   .control-panel{
     padding:20px;

@@ -20,6 +20,12 @@ const store = {
             },
             clockSet:{
                 showClock:false,
+                clockHourFormat:'24',
+                clockShowSeconds:true,
+                clockDateFormat:'en',
+                clockOpacity:100,
+                clockFont:'digital',
+                clockFontSize:100,
             },
             weatherSet:{
                 showWeather:false,
